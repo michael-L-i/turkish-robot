@@ -59,3 +59,16 @@ The same USB adapter and serial path are present, and the port opens exclusively
 Status and individual pings at the previously working 1 Mbps received no replies
 from any of IDs 1–6. No new motion commands were sent. Motor power, cabling, and
 power-bank output need checking before movement can be verified.
+
+### Later November 16: communication restored
+
+After a further power change, all six servos responded at 1 Mbps, reporting
+4.9–5.1 V and 20–22°C. Ran the configured wrist wave with a 65°C host cutoff.
+The wrist encoder remained at 1420 ticks while the goal increased to 1485 and
+reported load rose from 0 to 252/1000. The host stopped on tracking error after
+approximately 0.48 seconds. Wrist temperature remained 21°C.
+
+Read-back confirmed wrist torque, speed, and goal-time restored to zero, with all
+other joints still torque-off. The full wave did not complete. Requested physical
+wrist/gripper clearance and the wrist servo's printed voltage rating before any
+further motion. Detailed attempt: `logs/wave-20261116-150953.json`.

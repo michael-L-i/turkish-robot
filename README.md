@@ -39,8 +39,10 @@ logs/              Ignored local run output
 
 **Hardware history:** a small wrist movement was verified on November 15, but the
 full wave stopped at the original 55°C software cutoff. The configurable cutoff
-is now 65°C. On November 16, the USB adapter was detected but none of the six
-servos replied to pings; no new movement commands were sent.
+is now 65°C. On November 16, communication was restored to all six servos at about
+5 V. The subsequent wave stopped on tracking error: the wrist stayed at 1420 ticks
+while load increased. Torque was restored to off. Wrist clearance and the physical
+servo voltage label need checking before another attempt.
 See [the first-motion record](docs/first-motion.json) and [hardware notes](docs/hardware.md).
 
 The connected arm is an SO-101 with six Feetech STS3215 servos, IDs 1–6,
