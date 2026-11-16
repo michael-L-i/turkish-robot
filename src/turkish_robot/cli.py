@@ -4,6 +4,7 @@ import argparse
 import json
 import sys
 import time
+from pathlib import Path
 
 import serial
 
@@ -19,6 +20,12 @@ def main() -> int:
     listen.add_argument("--port", required=True)
     listen.add_argument("--baud", type=int, default=115200)
     listen.add_argument("--seconds", type=float, default=5)
+    for name in ("status", "wave"):
+        command = commands.add_parser(name, help="Read SO-101 servo status" if name == "status" else "Run three small wrist waves")
+        command.add_argument("--port", help="Defaults to the configured USB serial number")
+        command.add_argument("--config", type=Path)
+        if name == "wave":
+            command.add_argument("--dry-run", action="store_true", help="Read status and show the wave settings without motion writes")
     args = parser.parse_args()
 
     if args.command == "ports":
@@ -35,6 +42,34 @@ def main() -> int:
             if not devices:
                 print("No serial ports found.")
         return 0
+
+    if args.command in ("status", "wave"):
+        from .so101 import DEFAULT_CONFIG, SO101Bus, load_config, select_port, wave
+        bus = None
+        try:
+            config = load_config(args.config or DEFAULT_CONFIG)
+            bus = SO101Bus(select_port(config, args.port), config["baud"])
+            before = bus.status(config)
+            if args.command == "status":
+                print(json.dumps(before, indent=2))
+            elif args.dry_run:
+                print(json.dumps({"status": before, "wave": config["wave"], "motion_writes": False}, indent=2))
+            else:
+                stamp = time.strftime("%Y%m%d-%H%M%S")
+                log_path = Path("logs") / f"wave-{stamp}.json"
+                print("Starting three gentle wrist waves (±10°). Keep the wrist clear.", flush=True)
+                report = wave(bus, config, before, log_path)
+                print(f"Wave completed={report['completed']}; telemetry: {log_path}")
+            return 0
+        except (OSError, RuntimeError, ValueError, KeyError) as error:
+            print(f"SO-101 command failed: {error}", file=sys.stderr)
+            return 1
+        except KeyboardInterrupt:
+            print("\nWave interrupted; wrist cleanup attempted.", file=sys.stderr)
+            return 130
+        finally:
+            if bus is not None:
+                bus.close()
 
     if args.baud <= 0 or not 0 < args.seconds <= 60:
         parser.error("baud must be positive and seconds must be between 0 and 60")

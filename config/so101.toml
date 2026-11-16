@@ -1,0 +1,13 @@
+# Standard SO-101 follower motor IDs; positions use native encoder ticks.
+usb_serial = "5AAF263768"
+baud = 1000000
+model_number = 777
+joint_names = ["shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll", "gripper"]
+
+[wave]
+motor_id = 5
+amplitude_degrees = 10.0
+cycles = 3
+period_seconds = 5.0
+speed_ticks_per_second = 180
+update_hz = 20

@@ -8,6 +8,9 @@ Local Mac robot bring-up, starting with one wave and expanding to sensors later.
 uv sync --locked
 uv run robot ports
 uv run robot ports --json
+uv run robot status
+uv run robot wave --dry-run
+uv run robot wave
 ```
 
 To receive data at a known baud rate without sending application commands:
@@ -34,9 +37,38 @@ logs/              Ignored local run output
 
 ## First movement
 
-Status: USB serial detected; robot/controller model and motion protocol pending.
-No movement commands or firmware uploads have been sent. A serial USB adapter
-identifies the connection chip, not the robot attached to it. The wave will use
-the robot's documented interface after the controller and motion limits are known.
+**Current hardware result:** a small wrist movement was verified, but the full
+wave stopped when wrist temperature reached 57°C. All motors are now torque-off.
+Check wrist clearance and the physical power/servo voltage labels before retrying.
+See [the first-motion record](docs/first-motion.json).
 
-See [hardware notes](docs/hardware.md) for the current connection inventory.
+The connected arm is an SO-101 with six Feetech STS3215 servos, IDs 1–6,
+communicating at 1,000,000 baud. `config/so101.toml` selects the USB adapter by
+serial number, so a changed device path does not require changing the code.
+
+`uv run robot status` reads servo model, position, limits, voltage, temperature,
+and torque state. `uv run robot wave --dry-run` reads status and displays the
+configured motion without writing motion registers.
+
+`uv run robot wave` performs three gentle wrist-roll waves, ±10° around the
+current wrist angle, over 15 seconds. Keep the wrist and gripper clear. This is
+an isolated wrist test from the current pose; the shoulder and elbow stay at rest.
+The adapter permits motion writes only to motor 5 and never writes calibration,
+IDs, firmware, or EEPROM. Position feedback checks tracking, range, temperature,
+load, and torque throughout the motion. Serial transactions retry up to three
+times after a lost/corrupt reply. Each attempt is logged under `logs/`.
+
+The wrist returns to its starting angle on success. Its original torque, speed,
+and goal-time settings are restored after the run. Ctrl-C attempts cleanup. A
+USB or power loss can prevent cleanup; if communication fails, inspect the wrist
+before rerunning. Existing holding torque on other joints is never changed.
+
+## Verification
+
+```sh
+uv run python -m unittest discover -s tests -v
+```
+
+Tests cover bounded motion, restoring settings, stopping on a simulated jam,
+rejecting out-of-range motion, blocking writes to other joints/EEPROM, and
+bounded serial retries. Hardware observations are in [hardware notes](docs/hardware.md).

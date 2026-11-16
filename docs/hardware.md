@@ -9,8 +9,9 @@
 - USB serial: `5AAF263768`.
 - WCH's driver identifies this VID:PID as a CH343 USB/serial converter:
   <https://github.com/WCHSoftGroup/ch343ser_linux/blob/main/udev/99-ch34x.rules>.
-- Robot model, controller, firmware, baud rate, joint IDs, and joint limits:
-  awaiting identification.
+- Robot identified by user: SO-101.
+- Six STS3215 servos (model 777), standard IDs 1–6, responded at 1 Mbps.
+- Existing joint limits were read from servo memory; no recalibration performed.
 
 ## Checks performed
 
@@ -29,3 +30,24 @@ Keep model-specific joint maps and limits in `config/`. Put named behaviors such
 as a wave above the adapter, so future sensors can trigger the same behavior
 without duplicating low-level serial commands. Preserve factory firmware unless
 the chosen interface requires a documented change.
+
+## First motion result
+
+The wrist-roll motor (ID 5) physically moved according to encoder feedback, from
+2669 to approximately 2771 ticks (about 9 degrees). The full three-cycle wave
+was **not completed**: the servo reported 57°C after about 1.3 seconds, crossing
+the host's 55°C cutoff. An earlier attempt stopped on a corrupt serial reply;
+bounded retries and input-buffer recovery were added before the second attempt.
+
+After stopping, all six joints were verified torque-off. The wrist speed and
+goal-time registers were restored to zero. All other joint encoder positions
+were unchanged. Wrist temperature subsequently fell to 46°C with torque off.
+The bus reports approximately 11.6 V, and servo memory has a 14 V upper limit.
+These readings do not establish the voltage rating printed on the physical servo.
+
+Do not retry movement until the wrist/gripper is confirmed free to rotate and
+the physical power-supply and servo voltage labels have been checked. The rapid
+temperature rise remains unexplained; the temperature cutoff has not been raised.
+
+A compact record is tracked in [first-motion.json](first-motion.json); full local
+telemetry remains in ignored `logs/`. No firmware, IDs, or calibration were changed.

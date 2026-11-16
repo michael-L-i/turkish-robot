@@ -7,7 +7,10 @@ name = "turkish-robot"
 version = "0.1.0"
 description = "Isolated Mac robot bring-up and sensor integration workspace"
 requires-python = ">=3.11"
-dependencies = ["pyserial>=3.5,<4"]
+dependencies = [
+    "feetech-servo-sdk>=1.0.0,<2",
+    "pyserial>=3.5,<4",
+]
 
 [project.scripts]
 robot = "turkish_robot.cli:main"
