@@ -74,11 +74,39 @@ class WaveTests(unittest.TestCase):
 
     def test_temperature_rise_stops_motion_and_restores_torque(self):
         bus = FakeBus()
-        bus.registers[63] = 57
-        with self.assertRaisesRegex(RuntimeError, "temperature=57"):
+        bus.registers[63] = 65
+        with self.assertRaisesRegex(RuntimeError, "temperature=65.*limit 65"):
             self.run_wave(bus)
         self.assertEqual(bus.registers[40], 0)
         self.assertEqual(bus.registers[46], 0)
+
+    def test_temperature_below_new_cutoff_completes(self):
+        bus = FakeBus()
+        bus.registers[63] = 64
+        self.before[0]["temperature_c"] = 57
+        self.assertTrue(self.run_wave(bus)["completed"])
+
+    def test_hot_preflight_does_not_write(self):
+        bus = FakeBus()
+        self.before[0]["temperature_c"] = 65
+        with self.assertRaisesRegex(RuntimeError, "preflight.*temperature=65"):
+            self.run_wave(bus)
+        self.assertEqual(bus.writes, [])
+
+    def test_configured_temperature_limit_is_used(self):
+        self.config["wave"]["temperature_limit_c"] = 60
+        bus = FakeBus()
+        bus.registers[63] = 60
+        with self.assertRaisesRegex(RuntimeError, "temperature=60.*limit 60"):
+            self.run_wave(bus)
+        self.assertEqual(bus.registers[40], 0)
+
+    def test_cutoff_cannot_exceed_stored_servo_limit(self):
+        self.config["wave"]["temperature_limit_c"] = 70
+        bus = FakeBus()
+        with self.assertRaisesRegex(ValueError, "Temperature cutoff"):
+            self.run_wave(bus)
+        self.assertEqual(bus.writes, [])
 
     def test_other_joints_and_eeprom_cannot_be_written(self):
         bus = object.__new__(SO101Bus)

@@ -45,9 +45,17 @@ were unchanged. Wrist temperature subsequently fell to 46°C with torque off.
 The bus reports approximately 11.6 V, and servo memory has a 14 V upper limit.
 These readings do not establish the voltage rating printed on the physical servo.
 
-Do not retry movement until the wrist/gripper is confirmed free to rotate and
-the physical power-supply and servo voltage labels have been checked. The rapid
-temperature rise remains unexplained; the temperature cutoff has not been raised.
+The temperature rise in this first test remains unexplained. The original 55°C
+host cutoff was later changed to a configurable 65°C at the user's request;
+the servo's stored 70°C protection setting was not changed.
 
 A compact record is tracked in [first-motion.json](first-motion.json); full local
 telemetry remains in ignored `logs/`. No firmware, IDs, or calibration were changed.
+
+## November 16 connection check
+
+The user reported connecting the proper power bank and requested another wave.
+The same USB adapter and serial path are present, and the port opens exclusively.
+Status and individual pings at the previously working 1 Mbps received no replies
+from any of IDs 1–6. No new motion commands were sent. Motor power, cabling, and
+power-bank output need checking before movement can be verified.

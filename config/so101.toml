@@ -11,3 +11,4 @@ cycles = 3
 period_seconds = 5.0
 speed_ticks_per_second = 180
 update_hz = 20
+temperature_limit_c = 65

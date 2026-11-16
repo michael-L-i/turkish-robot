@@ -96,6 +96,9 @@ def wave(bus: SO101Bus, config: dict, before: list[dict], log_path: Path) -> dic
     amplitude = round(options["amplitude_degrees"] * 4096 / 360)
     cycles, period, hz = options["cycles"], options["period_seconds"], options["update_hz"]
     speed = options["speed_ticks_per_second"]
+    temperature_limit = options["temperature_limit_c"]
+    if not 0 < temperature_limit < 70:
+        raise ValueError("Temperature cutoff must be below the servo's stored 70°C limit")
     if (motor != 5 or not 1 <= amplitude <= 171 or not 1 <= cycles <= 3
             or not 5 <= period <= 10 or not 10 <= hz <= 30 or not 1 <= speed <= 200
             or 2 * math.pi * amplitude / period > speed):
@@ -109,10 +112,12 @@ def wave(bus: SO101Bus, config: dict, before: list[dict], log_path: Path) -> dic
     if not (0 <= wrist["min"] <= center - amplitude - 16
             and center + amplitude + 16 <= wrist["max"] <= 4095):
         raise RuntimeError("Insufficient wrist range for the bounded wave")
-    if wrist["temperature_c"] >= 55 or wrist["voltage_tenths"] == 0:
-        raise RuntimeError("Wrist temperature/power check failed")
+    if wrist["temperature_c"] >= temperature_limit or wrist["voltage_tenths"] == 0:
+        raise RuntimeError(f"Wrist preflight failed: temperature={wrist['temperature_c']}°C "
+                           f"(limit {temperature_limit}°C), voltage={wrist['voltage_tenths'] / 10:g}V")
     report = {"timestamp": datetime.now(timezone.utc).isoformat(), "before": before,
-              "center": center, "amplitude_ticks": amplitude, "samples": [], "completed": False}
+              "center": center, "amplitude_ticks": amplitude,
+              "temperature_limit_c": temperature_limit, "samples": [], "completed": False}
     # Make the log writable before touching motion registers.
     log_path.parent.mkdir(parents=True, exist_ok=True)
     log_path.write_text(json.dumps(report, indent=2) + "\n")
@@ -139,9 +144,9 @@ def wave(bus: SO101Bus, config: dict, before: list[dict], log_path: Path) -> dic
                                       "torque": torque})
             if abs(position - target) > 60 or not center - amplitude - 20 <= position <= center + amplitude + 20:
                 raise RuntimeError("Wrist tracking error exceeded the first-move limit")
-            if load > 500 or temperature >= 55 or torque != 1:
+            if load > 500 or temperature >= temperature_limit or torque != 1:
                 raise RuntimeError(f"Wrist health check stopped motion: load={load}/1000, "
-                                   f"temperature={temperature}°C (limit 55°C), torque={torque}")
+                                   f"temperature={temperature}°C (limit {temperature_limit}°C), torque={torque}")
             if elapsed >= duration:
                 break
             time.sleep(1 / hz)

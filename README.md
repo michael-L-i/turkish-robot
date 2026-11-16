@@ -37,10 +37,11 @@ logs/              Ignored local run output
 
 ## First movement
 
-**Current hardware result:** a small wrist movement was verified, but the full
-wave stopped when wrist temperature reached 57°C. All motors are now torque-off.
-Check wrist clearance and the physical power/servo voltage labels before retrying.
-See [the first-motion record](docs/first-motion.json).
+**Hardware history:** a small wrist movement was verified on November 15, but the
+full wave stopped at the original 55°C software cutoff. The configurable cutoff
+is now 65°C. On November 16, the USB adapter was detected but none of the six
+servos replied to pings; no new movement commands were sent.
+See [the first-motion record](docs/first-motion.json) and [hardware notes](docs/hardware.md).
 
 The connected arm is an SO-101 with six Feetech STS3215 servos, IDs 1–6,
 communicating at 1,000,000 baud. `config/so101.toml` selects the USB adapter by
@@ -57,6 +58,10 @@ The adapter permits motion writes only to motor 5 and never writes calibration,
 IDs, firmware, or EEPROM. Position feedback checks tracking, range, temperature,
 load, and torque throughout the motion. Serial transactions retry up to three
 times after a lost/corrupt reply. Each attempt is logged under `logs/`.
+
+The host temperature cutoff is `wave.temperature_limit_c` in `config/so101.toml`
+(default 65°C), applied both before motion and throughout the wave. It stops at
+or above that value; the servo's stored 70°C protection setting is unchanged.
 
 The wrist returns to its starting angle on success. Its original torque, speed,
 and goal-time settings are restored after the run. Ctrl-C attempts cleanup. A
