@@ -1,0 +1,5 @@
+# VL53L1X sensor check (experiments/tof_check): how the Mac finds and reads the Nucleo.
+usb_vid = 0x0483   # ST-Link on the NUCLEO-L4R5ZI-P
+usb_pid = 0x374b
+baud = 115200
+near_mm = 300      # a valid reading closer than this counts as "detected"
