@@ -29,11 +29,57 @@ with DTR/RTS disabled. `ports` only enumerates devices and does not open them.
 src/turkish_robot/  Host CLI, serial transport, and future robot adapters
 config/            Hardware profiles and calibrated motion limits
 docs/              Wiring, protocol references, and bring-up observations
-firmware/          Controller code, only if custom firmware becomes necessary
+firmware/          Nucleo firmware: the ice-cream game and the earlier tap test
 experiments/       Small standalone experiments and future sensor checks
 tests/             Host-side protocol and motion checks
 logs/              Ignored local run output
 ```
+
+## Full-arm wave demo (isolated)
+
+```sh
+uv run python experiments/full_arm_wave.py --dry-run   # status only
+uv run python experiments/full_arm_wave.py             # unfold, wave, fold back, release
+```
+
+Start with the arm folded in its rest pose, torque off, and space around it.
+The script raises shoulder, elbow, and wrist flex, opens the gripper, waves four
+times with wrist flex and shoulder pan, then folds back before releasing torque
+(also on Ctrl-C or an error, so the arm is never dropped while extended). Wrist
+roll (ID 5) is not driven. Completed on hardware on November 16 at about 11.9 V;
+telemetry is in `logs/full-arm-wave-*.json`.
+
+It is a standalone experiment: it reuses only the serial/read plumbing from
+`turkish_robot.so101`, and the guarded wrist-only `robot wave` is unchanged.
+
+## Adding sensors
+
+Keep each new device a self-contained script in `experiments/` until it works,
+with its port or address in its own file under `config/`. Promote it into
+`src/turkish_robot/` (one module per device, like `so101.py`) only when a robot
+behavior needs to read it. `robot ports` and `robot listen` identify a new
+serial device without sending it anything.
+
+### Time-of-flight sensor check
+
+`experiments/tof_check/` tests the VL53L1X on the Nucleo by itself, with no arm
+involved: see [its README](experiments/tof_check/README.md).
+
+## Ice-cream game on the Nucleo
+
+`firmware/` runs the arm from the NUCLEO-L4R5ZI-P with no Mac involved. The
+main program holds a cone out over the time-of-flight sensor on the breadboard
+and dodges a reaching hand upward, sideways and backward. The
+earlier tap test lives beside it. Wiring, mounting and the first-run steps are
+in [its README](firmware/README.md).
+
+```sh
+make -C firmware test    # logic checks on the Mac
+make -C firmware flash   # build and program the ice-cream game
+```
+
+While the Seeed board's jumper cap is off for Nucleo control, the Mac commands
+above (`robot status`, `robot wave`, the wave demo) cannot reach the arm.
 
 ## First movement
 
