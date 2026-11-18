@@ -51,7 +51,8 @@ class SO101Bus:
         # Recover a lost/corrupt USB reply before issuing the next request.
         # All writes exposed by this adapter are idempotent register assignments.
         for attempt in range(3):
-            time.sleep(0.002 if attempt == 0 else 0.02)
+            # Give USB serial buffering time to settle between exchanges.
+            time.sleep(0.02 if attempt == 0 else 0.05)
             self.port.ser.reset_input_buffer()
             result = method(self.port, motor, *args)
             communication, error = result[-2:]
@@ -69,8 +70,13 @@ class SO101Bus:
         # Only volatile motion registers, only wrist roll. Never write EEPROM.
         if motor != 5 or (address, size) not in {(40, 1), (42, 2), (44, 2), (46, 2)}:
             raise ValueError("First-move adapter permits only wrist-roll motion registers")
-        method = self.packet.write2ByteTxRx if size == 2 else self.packet.write1ByteTxRx
-        self.transact(method, motor, address, value)
+        # Use the same no-ack sync-write path as robot-control loops, with only
+        # this motor included. Feedback reads still validate device status.
+        data = [motor, *value.to_bytes(size, "little")]
+        time.sleep(0.02)
+        self.port.ser.reset_input_buffer()
+        result = self.packet.syncWriteTxOnly(self.port, address, size, data, len(data))
+        self.check(motor, result, 0)
 
     def status(self, config: dict) -> list[dict]:
         rows = []

@@ -114,6 +114,15 @@ class WaveTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 bus.write(motor, address, 0, size)
 
+    def test_sync_write_addresses_only_the_wrist(self):
+        bus = object.__new__(SO101Bus)
+        bus.port = Mock()
+        bus.packet = Mock()
+        bus.packet.syncWriteTxOnly.return_value = sdk.COMM_SUCCESS
+        with patch("turkish_robot.so101.time.sleep"):
+            bus.write(5, 42, 2000)
+        bus.packet.syncWriteTxOnly.assert_called_once_with(bus.port, 42, 2, [5, 208, 7], 3)
+
     def test_corrupt_reply_retries_but_exhausted_replies_fail(self):
         bus = object.__new__(SO101Bus)
         bus.port = Mock()
