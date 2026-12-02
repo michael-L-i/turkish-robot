@@ -122,6 +122,6 @@ battery on the QT Py's 5V pin at the same time.
 - Hand unit to Nucleo works end to end at about 10 Hz, including with the hand
   unit on the battery.
 - Nucleo to arm works (`arm answering`) when the Seeed pads are in firm contact.
-- The retract program reached its playing state on the arm; how well the arm
-  retracts is not yet confirmed. The wave program and a normally-closed kill
-  switch are not yet tested.
+- The retract test succeeded on the arm: with the hand unit on the battery, the
+  arm pulls back as something comes close to the sensor. The wave program and a
+  normally-closed kill switch are not yet tested.
