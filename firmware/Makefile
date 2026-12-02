@@ -2,6 +2,8 @@
 #
 #   make                     build the ice-cream game (APP=ice_cream, the default)
 #   make APP=tap_test        build the earlier tap test
+#   make APP=proximity_retract KILL=bench   retract when the wireless sensor sees something close;
+#                            KILL=bench reads a normally-open button as the kill switch (bench only; make clean when changing it)
 #   make flash               program the Nucleo over its ST-Link USB port
 #   make test                run both programs' hardware-independent checks on this computer
 #
@@ -16,9 +18,16 @@ CC := $(GCC_BIN)/arm-none-eabi-gcc
 SIZE := $(GCC_BIN)/arm-none-eabi-size
 
 BUILD := build/$(APP)
+
+# The retract test reuses the ice-cream game's motion smoothing.
+ifneq ($(filter $(APP),proximity_retract wave),)
+EXTRA_SOURCES := ice_cream/slew.c
+EXTRA_INC := -Iice_cream
+endif
+KILL_FLAG := $(if $(filter bench,$(KILL)),-DKILL_BENCH_NO=1)
 TARGET := $(BUILD)/$(APP).elf
 
-SOURCES := $(wildcard $(APP)/*.c) $(wildcard common/*.c)
+SOURCES := $(wildcard $(APP)/*.c) $(wildcard common/*.c) $(EXTRA_SOURCES)
 VENDOR := $(wildcard vendor/hal/Src/*.c) vendor/startup/system_stm32l4xx.c \
           vendor/startup/syscalls.c vendor/startup/sysmem.c vendor/startup/startup_stm32l4r5zitxp.s
 OBJECTS := $(patsubst %,$(BUILD)/%.o,$(SOURCES) $(VENDOR))
@@ -26,7 +35,7 @@ HEADERS := $(wildcard $(APP)/*.h) $(wildcard common/*.h)
 
 ARCH := -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard
 CFLAGS := $(ARCH) -std=gnu11 -Os -g -ffunction-sections -fdata-sections \
-          -DSTM32L4R5xx -DUSE_HAL_DRIVER -I$(APP) -Icommon -Ivendor/cmsis -Ivendor/hal/Inc -Ivendor/hal/Inc/Legacy
+          -DSTM32L4R5xx -DUSE_HAL_DRIVER -I$(APP) -Icommon $(EXTRA_INC) $(KILL_FLAG) -Ivendor/cmsis -Ivendor/hal/Inc -Ivendor/hal/Inc/Legacy
 LDFLAGS := $(ARCH) -Tvendor/startup/STM32L4R5ZITXP_FLASH.ld --specs=nano.specs --specs=nosys.specs \
            -Wl,--gc-sections -Wl,-Map=$(BUILD)/$(APP).map
 

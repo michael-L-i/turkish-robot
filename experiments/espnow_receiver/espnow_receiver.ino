@@ -1,12 +1,13 @@
 // Base unit: receives distance packets over ESP-NOW and forwards them to the
-// Nucleo on UART2 (GPIO17 TX) as "D:<mm>\n". GPIO16 (RX) is unused.
+// Nucleo as "D:<mm>\n" on UART0 (the pin labeled TXD0, GPIO1), which is also the
+// USB serial. Set DEBUG_STATUS to print a status line each second on the same
+// port (the Nucleo counts those as bad lines, so leave it off in normal use).
 #include <WiFi.h>
 #include <esp_now.h>
 #include <esp_mac.h>
 #include <esp_wifi.h>
 
-static const int TX_PIN = 17;
-static const int RX_PIN = 16;
+static const bool DEBUG_STATUS = false;
 
 // Must match the hand unit.
 static const uint8_t CHANNEL = 11;
@@ -26,12 +27,11 @@ void onReceive(const esp_now_recv_info_t *info, const uint8_t *data, int len) {
   memcpy(&p, data, sizeof(p));
   lastSeq = p.seq;
   received++;
-  if (p.mm != 0xFFFF) Serial2.printf("D:%u\n", p.mm);
+  if (p.mm != 0xFFFF) Serial.printf("D:%u\n", p.mm);
 }
 
 void setup() {
   Serial.begin(115200);
-  Serial2.begin(115200, SERIAL_8N1, RX_PIN, TX_PIN);
   WiFi.mode(WIFI_STA);
   esp_wifi_set_channel(CHANNEL, WIFI_SECOND_CHAN_NONE);
   uint8_t mac[6];
@@ -50,6 +50,6 @@ void setup() {
 void loop() {
   static uint32_t lastCount = 0;
   delay(1000);
-  Serial.printf("%s packets/s %lu, last seq %lu\n", info, (unsigned long)(received - lastCount), (unsigned long)lastSeq);
+  if (DEBUG_STATUS) Serial.printf("%s packets/s %lu, last seq %lu\n", info, (unsigned long)(received - lastCount), (unsigned long)lastSeq);
   lastCount = received;
 }

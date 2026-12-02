@@ -16,6 +16,9 @@ static const bool SIMULATE_IF_NO_SENSOR = true;
 // Must match the receiver (its default).
 static const uint8_t CHANNEL = 11;
 
+// Sent when the sensor sees nothing in range.
+static const uint16_t FAR_MM = 4000;
+
 static const int SDA1_PIN = 41;
 static const int SCL1_PIN = 40;
 
@@ -66,7 +69,7 @@ void loop() {
     if (sensor.dataReady()) {
       int16_t d = sensor.distance();
       sensor.clearInterrupt();
-      if (d >= 0) p.mm = d;
+      p.mm = d >= 0 ? d : FAR_MM;  // nothing in range counts as far, not as a fault
     } else {
       delay(5);
       return;
@@ -75,6 +78,7 @@ void loop() {
     p.mm = 100 + (p.seq % 400);
   }
   esp_now_send(RECEIVER_MAC, (uint8_t *)&p, sizeof(p));
-  Serial.printf("seq %lu mm %u ok %lu fail %lu\n", (unsigned long)p.seq, p.mm, (unsigned long)sentOk, (unsigned long)sentFail);
+  if (Serial)  // skip when no computer is attached, e.g. on battery
+    Serial.printf("seq %lu mm %u ok %lu fail %lu\n", (unsigned long)p.seq, p.mm, (unsigned long)sentOk, (unsigned long)sentFail);
   delay(50);
 }

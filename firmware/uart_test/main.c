@@ -13,7 +13,7 @@ int main(void)
 {
     board_init();
     wireless_init();
-    printf("\r\nuart_test: ESP32 -> PC11, kill switch on PF12\r\n");
+    printf("\r\nuart_test: ESP32 -> A0 (PA3), kill switch on PF12\r\n");
 
     for (;;) {
         uint16_t mm = 0;

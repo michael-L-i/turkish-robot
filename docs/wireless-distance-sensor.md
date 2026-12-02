@@ -46,76 +46,82 @@ Base (wired to the arm controller):
 
 ## Wiring
 
-Receiver is an ESP32-WROOM-32E dev board. Nucleo pin positions are proposals;
-confirm them against UM2435 before powering up. Pins avoided because the firmware
-uses them (`firmware/common/board.c`): USART3 PD8/PD9 (servos, D1/D0), LPUART1
-PG7/PG8 (ST-LINK console), I2C1 PB8/PB9, PC13 (button, EXTI13), PB7/PB14/PC7
-(LEDs).
+Receiver is an ESP32-WROOM-32E dev board on a breadboard. Pins the firmware
+already uses (`firmware/common/board.c`): USART3 PD8/PD9 (servos, the board's
+`TX`/`RX` = Arduino D1/D0), LPUART1 PG7/PG8 (ST-Link console), PC13 (button),
+PB7/PB14/PC7 (LEDs).
 
-### Hand (battery powered)
+### Hand unit
 
-| # | From | To |
-| --- | --- | --- |
-| 1 | VL53L1X STEMMA QT port | QT Py S3 STEMMA QT port, 200mm cable (red 3V3, black GND, blue SDA, yellow SCL) |
-| 2 | LiPo JST-PH | Charger BFF battery connector (check polarity) |
-| 3 | Charger BFF pads | Soldered to the back of the QT Py |
+| From | To |
+| --- | --- |
+| VL53L1X STEMMA QT port | QT Py S3 STEMMA QT port (`Wire1`, GPIO41 SDA / GPIO40 SCL) |
+| Power | USB-C, or the battery (see below) |
 
-The BFF switch turns the hand unit on and off. Charge over the QT Py USB-C.
-VL53L1X I2C address is 0x29. The STEMMA QT port is the QT Py's second bus
-(`Wire1`).
+### Base receiver to Nucleo (male-to-male jumpers)
 
-### Base receiver to Nucleo
+| ESP32 pin | Nucleo |
+| --- | --- |
+| `TXD0` (GPIO1) | `A0` (PA3, USART2 receive, 115200 8N1) |
+| `GND` | any `GND` |
+| USB-C | Mac or a USB charger (powers the ESP32 only) |
 
-| # | From | To |
-| --- | --- | --- |
-| 4 | ESP32 GPIO17 (TX2) | Nucleo PC11 (UART4 RX, AF8) |
-| 5 | ESP32 GND | Nucleo GND |
-| 6 | ESP32 USB-C | Mac or 5V charger (powers the ESP32 only) |
-
-UART4 at 115200 8N1. Leave ESP32 GPIO16 and Nucleo PC10 unconnected. If the
-module has PSRAM (the "R2" variants), GPIO16/17 are taken: remap a UART to a
-free pin such as GPIO25 and wire that to PC11 instead.
+The receiver sends `D:<mm>` lines on UART0, which is also its USB serial, so the
+distance data also shows on its USB console. Leave `RXD0` unconnected.
 
 ### Kill switch
 
-| # | From | To |
-| --- | --- | --- |
-| 7 | Normally-closed switch, contact A | Nucleo PF12 (D8), EXTI12, internal pull-up |
-| 8 | Switch, contact B | Nucleo GND |
+| From | To |
+| --- | --- |
+| Switch contact A | Nucleo `D8` (PF12, EXTI12, internal pull-up) |
+| Switch contact B | Nucleo `GND` |
 
-Trigger on the rising edge: pressing the switch or cutting a wire lets the pin
-float high and stops the arm. PF12 is EXTI12, so it does not share an interrupt
-line with the user button on PC13.
+Intended: a normally-closed switch, so opening it or breaking a wire stops the
+arm. Currently a normally-open push button is used with `make KILL=bench`, where
+holding it stops the arm. That mode is NOT fail-safe. Use a normally-closed
+switch before the arm runs unattended.
 
-### Servo driver
+### Servo driver (Seeed Servo Driver Board for XIAO)
 
-| # | From | To |
-| --- | --- | --- |
-| 9 | Nucleo D1 (PD8), D0 (PD9) | Seeed driver board TX/RX pads, either way round |
-| 10 | Nucleo GND | Seeed driver board GND pad |
-| 11 | Seeed board | Arm power supply and servo cable |
+| Nucleo | Seeed pad |
+| --- | --- |
+| `TX` (D1, PD8) | `TX` |
+| `RX` (D0, PD9) | `RX` |
+| `GND` | `GND` |
 
-The jumper cap on the Seeed board's 2-pin header must be off. Never connect the
-Seeed board's 5V, 3V3 or DC pads to the Nucleo.
+Servo cable to the first servo, arm supply (about 12 V) into the `DC: 5-12V`
+terminal, jumper cap off (on = the Mac controls the arm over USB). Never connect
+the Seeed board's 5V, 3V3 or `D0`..`D10` pads to the Nucleo. The pads are plain
+holes, so make sure each jumper really touches its pad.
 
-### Power and USB
+## Running on the battery
 
-| # | From | To |
-| --- | --- | --- |
-| 12 | Nucleo ST-LINK USB | Mac (flashing and console) |
-| 13 | Arm supply | Seeed board only |
+The Charger BFF only works once joined to the QT Py and given a battery with a
+JST-PH plug. The BFF was wired beside the QT Py on the breadboard, BFF `5V` to
+QT Py `5V` and BFF `Gnd` to QT Py `GND`. A LiPo with bare jumper ends cannot go
+in the BFF's socket: use a JST-PH adapter, and check polarity with a multimeter
+first, because spliced wires may not follow red = positive. Never put USB and a
+battery on the QT Py's 5V pin at the same time.
 
-## Bring-up status
+## Programs
 
-- Hand (QT Py S3) reads the VL53L1X and sends over ESP-NOW to the base ESP32,
-  which forwards `D:<mm>` lines to the Nucleo on UART4. Verified end to end at
-  about 10 Hz (`experiments/espnow_hand`, `experiments/espnow_receiver`,
-  `firmware/uart_test`).
-- Both ESP32s use Wi-Fi channel 11. Channel 1 was too crowded here and every send
-  failed. Keep the `CHANNEL` constants in the two sketches equal.
-- `experiments/esp32_uart_test` sends fake readings with no radio, to test the
-  UART wire alone. `experiments/wifi_scan` checks that a board's radio works.
-- Kill switch on PF12 reads low when closed to GND. A normally-open button reads
-  high at rest, which the firmware treats as a stop; the real switch must be
-  normally closed. Not yet tested with a normally-closed switch.
-- Not yet done: battery and charger BFF test, arm control using the readings.
+- `experiments/espnow_hand`, `experiments/espnow_receiver`: the ESP-NOW sketches.
+  Both use Wi-Fi channel 11 (channel 1 was too crowded here and every send
+  failed). Keep their `CHANNEL` constants equal.
+- `firmware/proximity_retract` (`make APP=proximity_retract KILL=bench flash`):
+  unfolds the arm, pulls it back as the reading drops from 600 mm to 200 mm.
+  Folds and releases on the kill button, lost radio data (250 ms) or a servo fault.
+- `firmware/wave`: unfolds, waves, folds and releases. No radio needed.
+- `firmware/uart_test`: prints what arrives from the ESP32; `firmware/pin_probe`:
+  lists Nucleo pins that something outside is driving.
+- `experiments/esp32_uart_test`, `experiments/wifi_scan`: radio-free UART test and
+  a Wi-Fi radio check.
+
+## Status
+
+- Hand unit to Nucleo works end to end at about 10 Hz, including with the hand
+  unit on the battery.
+- Nucleo to arm works (`arm answering`) when the Seeed pads are in firm contact.
+- The retract program reached its playing state on the arm; how well the arm
+  retracts is not yet confirmed. The wave program and a normally-closed kill
+  switch are not yet tested.

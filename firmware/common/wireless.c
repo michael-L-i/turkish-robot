@@ -30,17 +30,17 @@ bool wireless_parse_line(const char *text, uint16_t *mm)
     return true;
 }
 
-void UART4_IRQHandler(void)
+void USART2_IRQHandler(void)
 {
-    uint32_t status = UART4->ISR;
+    uint32_t status = USART2->ISR;
     if (status & (USART_ISR_ORE | USART_ISR_FE | USART_ISR_NE)) {
-        UART4->ICR = USART_ICR_ORECF | USART_ICR_FECF | USART_ICR_NECF;
+        USART2->ICR = USART_ICR_ORECF | USART_ICR_FECF | USART_ICR_NECF;
         bad_lines++;
         line_length = 0;
         overlong = false;
     }
     if (status & USART_ISR_RXNE_RXFNE) {
-        char c = (char)UART4->RDR;
+        char c = (char)USART2->RDR;
         if (c == '\n') {
             uint16_t mm;
             line[line_length] = '\0';
@@ -75,36 +75,36 @@ void wireless_init(void)
 {
     GPIO_InitTypeDef gpio = {0};
 
-    /* UART4 receive on PC11. PC10 (transmit) is left alone. */
-    __HAL_RCC_GPIOC_CLK_ENABLE();
-    __HAL_RCC_UART4_CLK_ENABLE();
-    gpio.Pin = GPIO_PIN_11;
+    /* USART2 receive on PA3 (Arduino header A0). */
+    __HAL_RCC_GPIOA_CLK_ENABLE();
+    __HAL_RCC_USART2_CLK_ENABLE();
+    gpio.Pin = GPIO_PIN_3;
     gpio.Mode = GPIO_MODE_AF_PP;
     gpio.Pull = GPIO_PULLUP;
     gpio.Speed = GPIO_SPEED_FREQ_HIGH;
-    gpio.Alternate = GPIO_AF8_UART4;
-    HAL_GPIO_Init(GPIOC, &gpio);
-    link.Instance = UART4;
+    gpio.Alternate = GPIO_AF7_USART2;
+    HAL_GPIO_Init(GPIOA, &gpio);
+    link.Instance = USART2;
     link.Init.BaudRate = 115200;
     link.Init.WordLength = UART_WORDLENGTH_8B;
     link.Init.StopBits = UART_STOPBITS_1;
     link.Init.Parity = UART_PARITY_NONE;
     link.Init.Mode = UART_MODE_RX;
     HAL_UART_Init(&link);
-    HAL_NVIC_SetPriority(UART4_IRQn, 1, 0);
-    HAL_NVIC_EnableIRQ(UART4_IRQn);
-    SET_BIT(UART4->CR1, USART_CR1_RXNEIE_RXFNEIE);
+    HAL_NVIC_SetPriority(USART2_IRQn, 1, 0);
+    HAL_NVIC_EnableIRQ(USART2_IRQn);
+    SET_BIT(USART2->CR1, USART_CR1_RXNEIE_RXFNEIE);
 
     /* Kill switch on PF12: pulled up, interrupt on the rising edge. Highest priority. */
     __HAL_RCC_GPIOF_CLK_ENABLE();
     gpio.Pin = GPIO_PIN_12;
-    gpio.Mode = GPIO_MODE_IT_RISING;
+    gpio.Mode = KILL_BENCH_NO ? GPIO_MODE_IT_FALLING : GPIO_MODE_IT_RISING;
     gpio.Pull = GPIO_PULLUP;
     gpio.Alternate = 0;
     HAL_GPIO_Init(GPIOF, &gpio);
     HAL_NVIC_SetPriority(EXTI15_10_IRQn, 0, 0);
     HAL_NVIC_EnableIRQ(EXTI15_10_IRQn);
-    kill_seen = HAL_GPIO_ReadPin(GPIOF, GPIO_PIN_12) == GPIO_PIN_SET;
+    kill_seen = kill_active();
 }
 
 bool wireless_distance(uint16_t *mm, uint32_t *age_ms)
@@ -128,6 +128,10 @@ bool wireless_stale(uint32_t timeout_ms)
     return !wireless_distance(&mm, &age) || age > timeout_ms;
 }
 
-bool kill_active(void) { return HAL_GPIO_ReadPin(GPIOF, GPIO_PIN_12) == GPIO_PIN_SET; }
+bool kill_active(void)
+{
+    bool high = HAL_GPIO_ReadPin(GPIOF, GPIO_PIN_12) == GPIO_PIN_SET;
+    return KILL_BENCH_NO ? !high : high;
+}
 bool kill_latched(void) { return kill_seen; }
 void kill_clear(void) { kill_seen = kill_active(); }
