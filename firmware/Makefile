@@ -1,11 +1,12 @@
-# Nucleo firmware for the NUCLEO-L4R5ZI-P. Two programs share common/:
+# Nucleo firmware for the NUCLEO-L4R5ZI-P. The programs share common/:
 #
-#   make                     build the ice-cream game (APP=ice_cream, the default)
+#   make                     build the wired ice-cream game (APP=ice_cream, the default)
+#   make APP=ice_cream_wireless KILL=bench   the ice-cream game for the wireless sensor on the hand
 #   make APP=tap_test        build the earlier tap test
 #   make APP=proximity_retract KILL=bench   retract when the wireless sensor sees something close;
 #                            KILL=bench reads a normally-open button as the kill switch (bench only; make clean when changing it)
 #   make flash               program the Nucleo over its ST-Link USB port
-#   make test                run both programs' hardware-independent checks on this computer
+#   make test                run the programs' hardware-independent checks on this computer
 #
 # The compiler and programmer are the ones bundled with STM32CubeIDE.
 
@@ -19,8 +20,8 @@ SIZE := $(GCC_BIN)/arm-none-eabi-size
 
 BUILD := build/$(APP)
 
-# The retract test reuses the ice-cream game's motion smoothing.
-ifneq ($(filter $(APP),proximity_retract wave),)
+# These reuse the wired ice-cream game's motion smoothing.
+ifneq ($(filter $(APP),proximity_retract wave ice_cream_wireless),)
 EXTRA_SOURCES := ice_cream/slew.c
 EXTRA_INC := -Iice_cream
 endif
@@ -59,6 +60,8 @@ test:
 	@mkdir -p build
 	$(HOST) -Iice_cream tests/test_ice_cream.c ice_cream/evade.c ice_cream/slew.c -lm -o build/test_ice_cream
 	build/test_ice_cream
+	$(HOST) -Iice_cream_wireless -Iice_cream -Itap_test tests/test_ice_cream_wireless.c ice_cream_wireless/tease.c ice_cream/slew.c tap_test/kinematics.c -lm -o build/test_ice_cream_wireless
+	build/test_ice_cream_wireless
 	$(HOST) -Itap_test tests/test_tap_test.c tap_test/kinematics.c tap_test/hand.c common/feetech.c -lm -o build/test_tap_test
 	build/test_tap_test
 
