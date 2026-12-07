@@ -21,6 +21,16 @@ bool servo_read_arm(limits_t *limits, ticks_t *now, int *silent);
  * with `goal`, cool, and answering? Returns NULL when healthy, else the reason
  * with the joint's index in *joint. */
 const char *servo_health(const ticks_t *goal, int max_lag_ticks, int max_temperature_c, int *joint);
+/* The furthest any joint has been seen behind its target since this was last
+ * called, in ticks. For tuning speeds against the lag limit. */
+int servo_peak_lag(void);
+/* How far the fastest joint moved between servo_health's last two readings of
+ * it (about 0.08 s apart), in ticks, at most 255. Near zero once the arm has
+ * really stopped, which is a little after its target stops. */
+int servo_motion(void);
+/* A joint's temperature in degrees C as servo_health last read it (each joint
+ * about every 0.4 s); 0 before its first reading. */
+int servo_temperature(int joint);
 /* Print what the link to the driver board looks like electrically, and try the
  * D1/D0 wires both ways round. Returns true if it found a way that works. */
 bool servo_diagnose(void);
