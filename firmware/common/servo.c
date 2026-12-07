@@ -56,6 +56,31 @@ bool servo_read_arm(limits_t *limits, ticks_t *now, int *silent)
     return true;
 }
 
+static int peak_lag;
+static uint8_t temperature_c[ARM_JOINTS];
+static uint16_t position[ARM_JOINTS];
+static uint8_t moved[ARM_JOINTS];   /* how far each joint travelled between its last two readings */
+
+int servo_motion(void)
+{
+    int most = 0;
+    for (int j = 0; j < ARM_JOINTS; j++)
+        if (moved[j] > most) most = moved[j];
+    return most;
+}
+
+int servo_peak_lag(void)
+{
+    int peak = peak_lag;
+    peak_lag = 0;
+    return peak;
+}
+
+int servo_temperature(int joint)
+{
+    return temperature_c[joint];
+}
+
 const char *servo_health(const ticks_t *goal, int max_lag_ticks, int max_temperature_c, int *joint)
 {
     static uint32_t count;
@@ -65,15 +90,30 @@ const char *servo_health(const ticks_t *goal, int max_lag_ticks, int max_tempera
     *joint = (int)(count % ARM_JOINTS);
     if (servo_read(*joint, FT_PRESENT_POSITION, 2, &value)) {
         silent = 0;
-        if (abs((int)value - goal->t[*joint]) > max_lag_ticks) return "joint fell behind its target";
+        int travel = abs((int)value - (int)position[*joint]);
+        moved[*joint] = (uint8_t)(travel > 255 ? 255 : travel);
+        position[*joint] = value;
+        int lag = abs((int)value - goal->t[*joint]);
+        if (lag > peak_lag) peak_lag = lag;
+        if (lag > max_lag_ticks) return "joint fell behind its target";
     } else if (++silent >= 5) {
         silent = 0;
         return "servos stopped answering";
     }
     if (count % 5 == 0) {
         *joint = (int)(count / 5 % ARM_JOINTS);
-        if (servo_read(*joint, FT_PRESENT_TEMPERATURE, 1, &value) && value >= max_temperature_c)
-            return "servo too hot";
+        if (servo_read(*joint, FT_PRESENT_TEMPERATURE, 1, &value)) {
+            /* The reading can jump several degrees for one sample while the motor
+             * works hard and then fall straight back, which a servo cannot really
+             * do. A joint is too hot when two readings in a row (0.4 s apart) say so. */
+            static uint8_t hot_readings[ARM_JOINTS];
+            temperature_c[*joint] = (uint8_t)value;
+            hot_readings[*joint] = value >= max_temperature_c ? hot_readings[*joint] + 1 : 0;
+            if (hot_readings[*joint] >= 2) {
+                hot_readings[*joint] = 0;
+                return "servo too hot";
+            }
+        }
     }
     count++;
     return NULL;

@@ -27,10 +27,17 @@ bool wireless_stale(uint32_t timeout_ms);
 #define KILL_BENCH_NO 0
 #endif
 
-/* Normally closed: the switch opening (or its wire breaking) makes PF12 float high. */
-bool kill_active(void);               /* the pin is high right now */
+/* Normally closed: the switch opening (or its wire breaking) makes PF12 float high.
+ * The edge raises an interrupt, which latches the stop if the pin then stays
+ * high for about 40 us. Anything shorter is noise picked up by the wire, and is
+ * counted instead. */
+bool kill_active(void);               /* the pin is high right now, and staying high */
 bool kill_latched(void);              /* it went high at any time since kill_clear() */
 void kill_clear(void);
+uint32_t kill_spikes(void);           /* edges too short to be the switch, since power-up */
+/* Make the pin fall as a pressed button does, to test the stop with nobody at
+ * the button. Only possible with the bench button (KILL=bench): false otherwise. */
+bool kill_test(void);
 
 /* Parse "D:<digits>"; the line has no newline. Exposed so it can be tested on a computer. */
 bool wireless_parse_line(const char *line, uint16_t *mm);

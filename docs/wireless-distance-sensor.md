@@ -81,6 +81,15 @@ arm. Currently a normally-open push button is used with `make KILL=bench`, where
 holding it stops the arm. That mode is NOT fail-safe. Use a normally-closed
 switch before the arm runs unattended.
 
+The pin raises an interrupt, and the stop counts once the pin has stayed at its
+stop level for about 40 microseconds. Shorter edges are counted as noise; the
+ice-cream game shows the count. The wire is held up only by the pin's weak
+pull-up, so keep it short and away from the servo cable. Pressing the bench
+button in the middle of the ice-cream game stops it: the arm folds and is
+released about two seconds later. The switch also tripped once with nobody
+touching it (see the firmware README); that has not happened again and was not
+explained.
+
 ### Servo driver (Seeed Servo Driver Board for XIAO)
 
 | Nucleo | Seeed pad |
@@ -111,6 +120,10 @@ battery on the QT Py's 5V pin at the same time.
 - `firmware/proximity_retract` (`make APP=proximity_retract KILL=bench flash`):
   unfolds the arm, pulls it back as the reading drops from 600 mm to 200 mm.
   Folds and releases on the kill button, lost radio data (250 ms) or a servo fault.
+- `firmware/ice_cream_wireless` (`make APP=ice_cream_wireless KILL=bench flash`):
+  the ice-cream game. Holds the cone out low, moves it about by itself, and
+  whips it far away when the sensor sees a hand. See
+  [the firmware README](../firmware/README.md).
 - `firmware/wave`: unfolds, waves, folds and releases. No radio needed.
 - `firmware/uart_test`: prints what arrives from the ESP32; `firmware/pin_probe`:
   lists Nucleo pins that something outside is driving.
@@ -125,3 +138,9 @@ battery on the QT Py's 5V pin at the same time.
 - The retract test succeeded on the arm: with the hand unit on the battery, the
   arm pulls back as something comes close to the sensor. The wave program and a
   normally-closed kill switch are not yet tested.
+- The ice-cream game ran on the arm, its dodging tested with faked reaches from
+  the console. A person could easily beat its first version, so it was rebuilt:
+  lower and less predictable. At a higher speed the servos lost power in the
+  middle of a move, so it runs at the first version's speed. A person reaching
+  for the cone in the new version has not been tried yet. Details in the
+  firmware README.
