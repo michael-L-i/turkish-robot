@@ -17,6 +17,16 @@ void SysTick_Handler(void)
     HAL_IncTick();
 }
 
+static volatile bool beat_due;
+static volatile uint32_t beats;
+
+void TIM7_IRQHandler(void)
+{
+    TIM7->SR = 0;   /* this timer has only the one flag: it reached its period */
+    beat_due = true;
+    beats++;
+}
+
 void USART3_IRQHandler(void)
 {
     uint32_t status = USART3->ISR;
@@ -34,6 +44,15 @@ int __io_putchar(int ch)   /* printf -> console */
     uint8_t byte = (uint8_t)ch;
     HAL_UART_Transmit(&console, &byte, 1, 10);
     return ch;
+}
+
+int console_read(void)
+{
+    if (LPUART1->ISR & USART_ISR_ORE)   /* keys arrived faster than they were read: drop the extras */
+        LPUART1->ICR = USART_ICR_ORECF;
+    if (!(LPUART1->ISR & USART_ISR_RXNE_RXFNE))
+        return -1;
+    return (int)(LPUART1->RDR & 0xFF);
 }
 
 static void fatal(void)   /* a peripheral refused to start: blink red forever */
@@ -142,6 +161,34 @@ uint32_t millis(void)
     return HAL_GetTick();
 }
 
+void ticker_start(uint32_t period_ms)
+{
+    __HAL_RCC_TIM7_CLK_ENABLE();
+    TIM7->PSC = HAL_RCC_GetPCLK1Freq() / 10000 - 1;   /* count tenths of a millisecond (the bus clock is not divided) */
+    TIM7->ARR = period_ms * 10 - 1;
+    TIM7->EGR = TIM_EGR_UG;                           /* take those values now, not after one old period */
+    TIM7->SR = 0;
+    TIM7->DIER = TIM_DIER_UIE;
+    /* Below the kill switch (0) and the serial ports (1): a beat can wait a moment, they cannot. */
+    HAL_NVIC_SetPriority(TIM7_IRQn, 2, 0);
+    HAL_NVIC_EnableIRQ(TIM7_IRQn);
+    beats = 0;
+    beat_due = false;
+    TIM7->CR1 = TIM_CR1_CEN;
+}
+
+bool ticker_due(void)
+{
+    if (!beat_due) return false;
+    beat_due = false;
+    return true;
+}
+
+uint32_t ticker_count(void)
+{
+    return beats;
+}
+
 void led(int which, bool on)
 {
     GPIO_PinState state = on ? GPIO_PIN_SET : GPIO_PIN_RESET;
@@ -172,6 +219,11 @@ bool i2c_read(uint16_t reg, uint8_t *data, uint16_t n)
 {
     return HAL_I2C_Mem_Read(&i2c, SENSOR_ADDRESS, reg, I2C_MEMADD_SIZE_16BIT,
                             data, n, I2C_TIMEOUT_MS) == HAL_OK;
+}
+
+bool i2c_answers(uint8_t address)
+{
+    return HAL_I2C_IsDeviceReady(&i2c, (uint16_t)(address << 1), 1, 2) == HAL_OK;
 }
 
 void servo_uart_clear(void)

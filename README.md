@@ -68,14 +68,16 @@ involved: see [its README](experiments/tof_check/README.md).
 ## Ice-cream game on the Nucleo
 
 `firmware/` runs the arm from the NUCLEO-L4R5ZI-P with no Mac involved. The
-main program holds a cone out over the time-of-flight sensor on the breadboard
-and dodges a reaching hand upward, sideways and backward. The
-earlier tap test lives beside it. Wiring, mounting and the first-run steps are
-in [its README](firmware/README.md).
+game holds a cone out, never in one place for long, and whips it away from a
+reaching hand. `ice_cream_wireless` plays it with the wireless distance sensor
+on the arm's hand; `ice_cream` is the earlier version for a wired sensor on the
+breadboard. Wiring and the first-run steps are in
+[the firmware README](firmware/README.md) and
+[the wireless sensor notes](docs/wireless-distance-sensor.md).
 
 ```sh
-make -C firmware test    # logic checks on the Mac
-make -C firmware flash   # build and program the ice-cream game
+make -C firmware test                                      # logic checks on the Mac
+make -C firmware APP=ice_cream_wireless KILL=bench flash   # build and program the wireless game
 ```
 
 While the Seeed board's jumper cap is off for Nucleo control, the Mac commands
