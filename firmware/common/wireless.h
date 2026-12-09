@@ -1,6 +1,6 @@
 /* Wireless distance link and kill switch.
  *
- *   ESP32 GPIO17 (TX) -> A0 (PA3, USART2 receive), 115200 8N1, lines like "D:1234\n"
+ *   ESP32 TXD0 (GPIO1) -> A0 (PA3, USART2 receive), 115200 8N1, lines like "D:1234\n"
  *   Kill switch       -> PF12 (D8) and GND, normally closed, internal pull-up
  *
  * Build with -DKILL_BENCH_NO=1 (make KILL=bench) to test with a normally-open

@@ -39,8 +39,10 @@ Base (wired to the arm controller):
 - The kill switch is wired directly to a Nucleo EXTI interrupt pin, not sent
   over wireless, so it works even if the radio link or the hand battery fails.
   Wired normally-closed where possible, so a broken wire also triggers a stop.
-- Data timeout: if the Nucleo receives no distance reading for about 100-200 ms,
-  it treats this as a fault and stops or holds the arm.
+- Data timeout: in the ice-cream game, 300 ms without a distance reading makes
+  the arm hold the cone out of reach, and 3 s without one makes it fold and
+  release (`DATA_TIMEOUT_MS`, `LINK_LOST_MS`). The retract test folds after
+  250 ms.
 - Both sides use 3.3V logic, so the UART connects directly with no level
   shifter.
 
@@ -114,7 +116,7 @@ battery on the QT Py's 5V pin at the same time.
 
 ## Programs
 
-- `experiments/espnow_hand`, `experiments/espnow_receiver`: the ESP-NOW sketches.
+- `esp32/espnow_hand`, `esp32/espnow_receiver`: the ESP-NOW sketches.
   Both use Wi-Fi channel 11 (channel 1 was too crowded here and every send
   failed). Keep their `CHANNEL` constants equal.
 - `firmware/proximity_retract` (`make APP=proximity_retract KILL=bench flash`):
