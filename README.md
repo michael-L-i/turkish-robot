@@ -1,129 +1,169 @@
-# Turkish Robot
+# Robot Turkish Ice Cream
 
-Local Mac robot bring-up, starting with one wave and expanding to sensors later.
+EE 186 final project, Fall 2026: Alperen Konukbay, Elizabeth Garcia and Michael Li.
 
-## Quick start
+Turkish ice cream vendors turn a handoff into a game: they offer the cone, then
+pull it away just as the customer reaches for it. This robot plays that game. An
+SO-101 arm holds a cone out, a distance sensor on its hand watches for a
+reaching hand, and an STM32 Nucleo whips the cone out of reach.
+
+## How it works
+
+```mermaid
+flowchart LR
+    S[VL53L1X distance sensor] -- I2C --> Q[QT Py ESP32-S3<br/>battery hand unit]
+    Q -. ESP-NOW radio .-> R[ESP32 receiver]
+    R -- UART 115200 --> N[STM32 Nucleo-L4R5ZI-P]
+    K[Kill switch] -- pin interrupt --> N
+    N -- UART 1 Mbit/s --> D[Seeed servo driver]
+    D --> A[SO-101 arm servos]
+    N -- USB serial --> C[Console]
+```
+
+1. **Sense.** The hand unit rides on the arm's hand. A QT Py ESP32-S3 reads the
+   distance in front of the cone from a VL53L1X time-of-flight sensor over I2C.
+2. **Transmit.** It sends each reading by ESP-NOW to an ESP32 at the base, which
+   forwards it to the Nucleo over UART as a text line such as `D:412`.
+3. **Decide.** A timer interrupt on the Nucleo steps the game every 20 ms. A
+   reading that comes nearer than the view the arm last settled on is a hand.
+4. **Move.** The Nucleo commands four of the arm's servos over a 1 Mbit/s serial
+   bus, smoothing every move and checking that each joint follows.
+
+The Nucleo runs the arm by itself. A computer is needed only to flash it and,
+optionally, to watch the console.
+
+## How it meets the project requirements
+
+The [final project guidelines](https://ee186.github.io/EE186/assets/labs/EE186_FinalProject_Guidelines.pdf)
+ask for at least three of five lab topics, applied to something different from
+the labs. The project uses four. It does not use the ADC or DAC.
+
+| Topic | Where it is used | Code |
+|---|---|---|
+| Bus interfacing | I2C to the VL53L1X distance sensor. The hand unit reads it in the final system. The Nucleo has its own VL53L1X driver, used by the wired version of the game and by the stand-alone sensor check, which drives the I2C registers directly without the HAL. | `esp32/espnow_hand/espnow_hand.ino`, `firmware/common/vl53l1x.c`, `i2c_read()` and `i2c_write()` in `firmware/common/board.c`, `experiments/tof_check/firmware/main.c` |
+| Serial communication | Three UARTs on the Nucleo: the servo bus at 1 Mbit/s, speaking the Feetech packet protocol with checksums and retries; the receiver link at 115200 baud, parsed a line at a time; and the console. | `firmware/common/feetech.c`, `firmware/common/servo.c`, `firmware/common/wireless.c`, `firmware/common/board.c` |
+| Interrupts | A timer interrupt clocks the control loop. Both data UARTs receive by interrupt. The kill switch is a pin interrupt at the highest priority, with a 40 microsecond test that rejects motor noise. | `TIM7_IRQHandler()` and `USART3_IRQHandler()` in `firmware/common/board.c`; `USART2_IRQHandler()` and `EXTI15_10_IRQHandler()` in `firmware/common/wireless.c` |
+| Interfacing with peripherals | Four smart servos, commanded and read back for position, temperature and supply voltage; the distance sensor; two ESP32 radios; the kill switch; the debounced user button and three status LEDs. | `firmware/common/servo.c`, `firmware/common/board.c`, `esp32/` |
+
+Beyond the lab topics:
+
+- **Wireless.** The sensor reaches the controller by ESP-NOW, so no cable runs
+  up the moving arm, and the hand unit runs from a battery.
+- **Timers.** TIM7 is set up at register level to interrupt every 20 ms, and
+  checked against the millisecond clock at start-up before the arm may move.
+- **Fail-safe behaviour.** A kill switch, a quiet radio, a hot motor, a sagging
+  supply or a joint that cannot follow each have a defined response. The arm
+  always folds to its rest pose before its motors are released. See
+  [Safety](#safety).
+- **Testable logic.** The game, the motion smoothing and the servo packet code
+  touch no hardware, so the same C files are compiled and checked on a laptop.
+
+## Hardware
+
+| Part | Role |
+|---|---|
+| STM32 NUCLEO-L4R5ZI-P | Main controller |
+| SO-101 arm, six Feetech STS3215 servos | The arm; four joints are driven |
+| Seeed Servo Driver Board for XIAO | Servo power and the serial bus |
+| Adafruit VL53L1X time-of-flight sensor | Distance to the reaching hand |
+| Adafruit QT Py ESP32-S3, charger board and LiPo cell | Battery-powered hand unit |
+| ESP32-WROOM dev board | Radio receiver at the base |
+| Push button | Kill switch |
+
+Wiring tables for every connection are in
+[docs/wireless-distance-sensor.md](docs/wireless-distance-sensor.md).
+
+## Build and run
+
+The firmware builds from the command line with the compiler and programmer that
+ship with STM32CubeIDE. The two ESP32 sketches build in the Arduino IDE.
 
 ```sh
-uv sync --locked
-uv run robot ports
-uv run robot ports --json
-uv run robot status
-uv run robot wave --dry-run
-uv run robot wave
+make -C firmware test                                      # logic checks, on the computer
+make -C firmware APP=ice_cream_wireless KILL=bench flash   # build and program the Nucleo
+screen /dev/cu.usbmodem* 115200                            # console (Ctrl-A then K to quit)
 ```
 
-To receive data at a known baud rate without sending application commands:
+1. Flash `esp32/espnow_hand` to the QT Py and `esp32/espnow_receiver` to the
+   base ESP32.
+2. Fold the arm into its rest pose and switch the hand unit on.
+3. Flash the Nucleo and open the console. It checks its timer and prints the
+   distance, kill switch, arm link, supply voltage and servo temperatures.
+4. Press the blue button to start. The arm unfolds and prints
+   `open for business`.
+5. Reach for the cone. Press the blue button again to fold and release.
+
+`KILL=bench` builds for the normally-open push button used on the bench.
+Without it the firmware expects a normally-closed switch, which also stops the
+arm if its wire breaks.
+
+The [firmware README](firmware/README.md) explains how the game plays, every
+tunable, the console keys and what was measured on the arm.
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `firmware/ice_cream_wireless/` | **The final program**: state machine (`main.c`), the game (`tease.c`) and every tunable (`config.h`) |
+| `firmware/common/` | Drivers shared by all Nucleo programs: board set-up, servo bus, radio link and kill switch, sensor, motion smoothing |
+| `firmware/tests/` | Checks of the hardware-independent code, run on a computer |
+| `firmware/vendor/` | ST's start-up code, CMSIS headers and HAL, unmodified |
+| `esp32/` | Arduino sketches for the hand unit and the base receiver |
+| `docs/` | Wiring, hardware notes and the bring-up record |
+| `cad/` | Generator for the 3D-printable cone that fits the SO-101 gripper |
+| `experiments/` | Small stand-alone checks used during bring-up |
+| `src/`, `tests/`, `config/` | Python tools that drove the arm from a Mac during early bring-up |
+
+Earlier stages, kept because the final program grew out of them:
+
+| Program | What it was |
+|---|---|
+| `firmware/proximity_retract/` | First use of the wireless sensor: the arm pulls back as something comes close |
+| `firmware/wave/` | Unfolds, waves and folds, with no sensor |
+| `firmware/ice_cream/` | The game for a wired sensor lying on the table; built and tested, never run on the arm |
+| `firmware/tap_test/` | Touches a hand held over a table-mounted sensor; its arm model is still used to check the final game's poses |
+| `firmware/uart_test/`, `firmware/pin_probe/` | Link and wiring checks |
+| `experiments/tof_check/` | Sensor-only check with wiring diagnosis |
+
+## Code style
+
+The firmware follows the lab code: C with the STM32 HAL, four-space indents,
+braces on their own line and one statement per line. `.clang-format` holds the
+rules:
 
 ```sh
-uv run robot listen --port /dev/cu.usbmodem5AAF2637681 --baud 115200 --seconds 5
+uvx clang-format -i firmware/common/*.c firmware/common/*.h
 ```
 
-The USB name may change after reconnecting; use `robot ports` to find it again.
-Opening a serial port can briefly change reset/boot lines on some hardware, even
-with DTR/RTS disabled. `ports` only enumerates devices and does not open them.
+Each program keeps its tunable numbers in its own `config.h`, and each module's
+header opens with a comment saying what the module is for.
 
-## Layout
+## Safety
 
-```text
-src/turkish_robot/  Host CLI, serial transport, and future robot adapters
-config/            Hardware profiles and calibrated motion limits
-docs/              Wiring, protocol references, and bring-up observations
-firmware/          Nucleo firmware: the ice-cream game and the earlier tap test
-experiments/       Small standalone experiments and future sensor checks
-tests/             Host-side protocol and motion checks
-logs/              Ignored local run output
-```
+- The kill switch is wired straight to a Nucleo interrupt pin, not sent over
+  the radio, so it works if the radio or the hand battery fails.
+- If readings stop for 300 ms the arm holds the cone out of reach. After 3 s it
+  folds and releases.
+- A joint that falls behind its target means a hand has caught the cone. The
+  arm stops pulling.
+- Motors that run warm, or a supply voltage that sags, slow the arm down. A
+  joint at 65 °C stops the game.
+- Commands are clamped inside the limits read from the servos, and nothing is
+  ever written to servo EEPROM.
+- If the servos lose power the arm drops where it is. Nothing in the firmware
+  can prevent that, so keep clear of it while it is unfolded.
 
-## Full-arm wave demo (isolated)
+## Tests
 
 ```sh
-uv run python experiments/full_arm_wave.py --dry-run   # status only
-uv run python experiments/full_arm_wave.py             # unfold, wave, fold back, release
+make -C firmware test                            # game logic, motion smoothing, servo packets, arm model
+uv run python -m unittest discover -s tests -v   # Mac-side servo tools
 ```
 
-Start with the arm folded in its rest pose, torque off, and space around it.
-The script raises shoulder, elbow, and wrist flex, opens the gripper, waves four
-times with wrist flex and shoulder pan, then folds back before releasing torque
-(also on Ctrl-C or an error, so the arm is never dropped while extended). Wrist
-roll (ID 5) is not driven. Completed on hardware on November 16 at about 11.9 V;
-telemetry is in `logs/full-arm-wave-*.json`.
+## More documentation
 
-It is a standalone experiment: it reuses only the serial/read plumbing from
-`turkish_robot.so101`, and the guarded wrist-only `robot wave` is unchanged.
-
-## Adding sensors
-
-Keep each new device a self-contained script in `experiments/` until it works,
-with its port or address in its own file under `config/`. Promote it into
-`src/turkish_robot/` (one module per device, like `so101.py`) only when a robot
-behavior needs to read it. `robot ports` and `robot listen` identify a new
-serial device without sending it anything.
-
-### Time-of-flight sensor check
-
-`experiments/tof_check/` tests the VL53L1X on the Nucleo by itself, with no arm
-involved: see [its README](experiments/tof_check/README.md).
-
-## Ice-cream game on the Nucleo
-
-`firmware/` runs the arm from the NUCLEO-L4R5ZI-P with no Mac involved. The
-game holds a cone out, never in one place for long, and whips it away from a
-reaching hand. `ice_cream_wireless` plays it with the wireless distance sensor
-on the arm's hand; `ice_cream` is the earlier version for a wired sensor on the
-breadboard. Wiring and the first-run steps are in
-[the firmware README](firmware/README.md) and
-[the wireless sensor notes](docs/wireless-distance-sensor.md).
-
-```sh
-make -C firmware test                                      # logic checks on the Mac
-make -C firmware APP=ice_cream_wireless KILL=bench flash   # build and program the wireless game
-```
-
-While the Seeed board's jumper cap is off for Nucleo control, the Mac commands
-above (`robot status`, `robot wave`, the wave demo) cannot reach the arm.
-
-## First movement
-
-**Hardware history:** a small wrist movement was verified on November 15, but the
-full wave stopped at the original 55°C software cutoff. The configurable cutoff
-is now 65°C. On November 16, communication was restored to all six servos at about
-5 V. The subsequent wave stopped on tracking error: the wrist stayed at 1420 ticks
-while load increased. Torque was restored to off. Wrist clearance and the physical
-servo voltage label need checking before another attempt.
-See [the first-motion record](docs/first-motion.json) and [hardware notes](docs/hardware.md).
-
-The connected arm is an SO-101 with six Feetech STS3215 servos, IDs 1–6,
-communicating at 1,000,000 baud. `config/so101.toml` selects the USB adapter by
-serial number, so a changed device path does not require changing the code.
-
-`uv run robot status` reads servo model, position, limits, voltage, temperature,
-and torque state. `uv run robot wave --dry-run` reads status and displays the
-configured motion without writing motion registers.
-
-`uv run robot wave` performs three gentle wrist-roll waves, ±10° around the
-current wrist angle, over 15 seconds. Keep the wrist and gripper clear. This is
-an isolated wrist test from the current pose; the shoulder and elbow stay at rest.
-The adapter permits motion writes only to motor 5 and never writes calibration,
-IDs, firmware, or EEPROM. Position feedback checks tracking, range, temperature,
-load, and torque throughout the motion. Serial transactions retry up to three
-times after a lost/corrupt reply. Each attempt is logged under `logs/`.
-
-The host temperature cutoff is `wave.temperature_limit_c` in `config/so101.toml`
-(default 65°C), applied both before motion and throughout the wave. It stops at
-or above that value; the servo's stored 70°C protection setting is unchanged.
-
-The wrist returns to its starting angle on success. Its original torque, speed,
-and goal-time settings are restored after the run. Ctrl-C attempts cleanup. A
-USB or power loss can prevent cleanup; if communication fails, inspect the wrist
-before rerunning. Existing holding torque on other joints is never changed.
-
-## Verification
-
-```sh
-uv run python -m unittest discover -s tests -v
-```
-
-Tests cover bounded motion, restoring settings, stopping on a simulated jam,
-rejecting out-of-range motion, blocking writes to other joints/EEPROM, and
-bounded serial retries. Hardware observations are in [hardware notes](docs/hardware.md).
+- [Firmware README](firmware/README.md): the game in detail, tuning and measurements
+- [Wireless distance sensing](docs/wireless-distance-sensor.md): materials, wiring, battery and status
+- [Hardware notes](docs/hardware.md): bring-up observations on the arm
+- [Mac-side bring-up](docs/mac-bringup.md): the Python tools that first moved the arm
+- [Sensor check](experiments/tof_check/README.md): testing the VL53L1X by itself
