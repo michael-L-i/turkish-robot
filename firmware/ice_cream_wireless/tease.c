@@ -4,9 +4,15 @@
 
 #include "config.h"
 
-enum { NONE_MM = UINT16_MAX };
+enum
+{
+    NONE_MM = UINT16_MAX
+};
 
-typedef struct { place_t min, max; } zone_t;
+typedef struct
+{
+    place_t min, max;
+} zone_t;
 static const zone_t EVERYWHERE = {{-1.0f, 0.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f, 1.0f}};
 static const zone_t OFFERING = {OFFER_MIN, OFFER_MAX};
 static const place_t HOME = HOME_PLACE, AWAY = AWAY_PLACE;
@@ -53,9 +59,11 @@ float tease_apart(const place_t *a, const place_t *b)
 static place_t far_place(tease_t *tease, const zone_t *zone, int picks)
 {
     place_t best = random_place(tease, zone);
-    for (int i = 1; i < picks; i++) {
+    for (int i = 1; i < picks; i++)
+    {
         place_t other = random_place(tease, zone);
-        if (tease_apart(&other, &tease->place) > tease_apart(&best, &tease->place)) best = other;
+        if (tease_apart(&other, &tease->place) > tease_apart(&best, &tease->place))
+            best = other;
     }
     return best;
 }
@@ -86,9 +94,11 @@ static uint16_t limit_under(uint16_t view_mm)
  * from a new place is taken as the view from there. */
 static bool hand_seen(tease_t *tease, uint16_t mm)
 {
-    if (mm < NEAR_MM) return true;
-    if (tease->view_mm == NONE_MM || mm > tease->view_mm) {
-        tease->view_mm = mm;   /* a view that opens up is whatever was in the way leaving */
+    if (mm < NEAR_MM)
+        return true;
+    if (tease->view_mm == NONE_MM || mm > tease->view_mm)
+    {
+        tease->view_mm = mm; /* a view that opens up is whatever was in the way leaving */
         return false;
     }
     return mm < limit_under(tease->view_mm);
@@ -96,8 +106,8 @@ static bool hand_seen(tease_t *tease, uint16_t mm)
 
 static bool watching(const tease_t *tease)
 {
-    return tease->phase == TEASE_OFFER || tease->phase == TEASE_GLIDE || tease->phase == TEASE_TAUNT
-        || tease->phase == TEASE_HIDE;
+    return tease->phase == TEASE_OFFER || tease->phase == TEASE_GLIDE ||
+           tease->phase == TEASE_TAUNT || tease->phase == TEASE_HIDE;
 }
 
 /* Hold the cone high and ignore everyone for a while. */
@@ -114,14 +124,17 @@ static void flee(tease_t *tease, uint16_t seen_mm)
     tease->seen_mm = seen_mm;
     tease->dodges++;
     tease->poked = false;
-    if (++tease->chased > CHASE_LIMIT) sulk(tease, SULK_S);
-    else go_to(tease, far_place(tease, &EVERYWHERE, 4), TEASE_FLEE, FLEE_SPEED);
+    if (++tease->chased > CHASE_LIMIT)
+        sulk(tease, SULK_S);
+    else
+        go_to(tease, far_place(tease, &EVERYWHERE, 4), TEASE_FLEE, FLEE_SPEED);
 }
 
 /* Move with nobody reaching, at whatever speed takes its fancy. */
 static void glide(tease_t *tease, const zone_t *zone)
 {
-    go_to(tease, far_place(tease, zone, 2), TEASE_GLIDE, random_between(tease, GLIDE_MIN_SPEED, GLIDE_MAX_SPEED));
+    go_to(tease, far_place(tease, zone, 2), TEASE_GLIDE,
+          random_between(tease, GLIDE_MIN_SPEED, GLIDE_MAX_SPEED));
 }
 
 static void hide(tease_t *tease)
@@ -135,7 +148,8 @@ static void wag(tease_t *tease)
 {
     float way = tease->wags % 2 ? 1.0f : -1.0f;
     tease->place = tease->anchor;
-    if (tease->wags > 0) {
+    if (tease->wags > 0)
+    {
         tease->place.tilt = clampf(tease->anchor.tilt + way * TAUNT_TILT, 0.0f, 1.0f);
         tease->place.side = clampf(tease->anchor.side - way * TAUNT_SIDE, -1.0f, 1.0f);
     }
@@ -144,14 +158,16 @@ static void wag(tease_t *tease)
 
 void tease_reset(tease_t *tease, uint32_t seed)
 {
-    *tease = (tease_t){.place = HOME, .anchor = HOME, .speed = GLIDE_MIN_SPEED, .random = seed ? seed : 1};
+    *tease = (tease_t){
+        .place = HOME, .anchor = HOME, .speed = GLIDE_MIN_SPEED, .random = seed ? seed : 1};
     tease->wait_s = random_between(tease, OFFER_MIN_S, OFFER_MAX_S);
     enter(tease, TEASE_OFFER);
 }
 
 void tease_poke(tease_t *tease)
 {
-    if (watching(tease)) tease->poked = true;
+    if (watching(tease))
+        tease->poked = true;
 }
 
 void tease_caught(tease_t *tease)
@@ -164,14 +180,16 @@ void tease_caught(tease_t *tease)
 
 uint16_t tease_limit(const tease_t *tease)
 {
-    if (!watching(tease)) return 0;
+    if (!watching(tease))
+        return 0;
     bool still = tease->phase == TEASE_OFFER || tease->phase == TEASE_HIDE;
     return still && tease->view_mm != NONE_MM ? limit_under(tease->view_mm) : NEAR_MM;
 }
 
 const char *tease_phase_name(const tease_t *tease)
 {
-    static const char *const names[] = {"offer", "glide", "flee", "taunt", "hide", "sulk", "caught"};
+    static const char *const names[] = {"offer", "glide", "flee",  "taunt",
+                                        "hide",  "sulk",  "caught"};
     return names[tease->phase];
 }
 
@@ -193,19 +211,26 @@ void tease_step(tease_t *tease, sight_t sight, bool arrived, float dt)
      * past. Something very near is a hand either way. */
     bool fresh = sight.live && sight.count != tease->seen_count;
     bool settled = fresh && sight.age_s < tease->phase_s - SETTLE_S;
-    if (sight.live) tease->seen_count = sight.count;
+    if (sight.live)
+        tease->seen_count = sight.count;
 
-    if (watching(tease) && !sight.live) {   /* cannot see: keep the cone out of reach until it can */
+    if (watching(tease) && !sight.live)
+    { /* cannot see: keep the cone out of reach until it can */
         sulk(tease, 0);
         return;
     }
 
-    switch (tease->phase) {
+    switch (tease->phase)
+    {
     case TEASE_OFFER:
     case TEASE_HIDE:
-        if (tease->poked || (fresh && sight.mm < NEAR_MM) || (settled && hand_seen(tease, sight.mm))) {
+        if (tease->poked || (fresh && sight.mm < NEAR_MM) ||
+            (settled && hand_seen(tease, sight.mm)))
+        {
             flee(tease, sight.mm);
-        } else if (tease->phase_s >= tease->wait_s) {
+        }
+        else if (tease->phase_s >= tease->wait_s)
+        {
             /* Nobody came. Out of hiding it goes back to offering; from an offer
              * it moves along, sometimes right away from the customer. */
             bool psych = tease->phase == TEASE_OFFER && random_unit(tease) < PSYCH_CHANCE;
@@ -214,49 +239,63 @@ void tease_step(tease_t *tease, sight_t sight, bool arrived, float dt)
         }
         break;
     case TEASE_GLIDE:
-        if (tease->poked || (fresh && sight.mm < NEAR_MM)) {
-            flee(tease, sight.mm);   /* snatch it away */
-        } else if (arrived) {
+        if (tease->poked || (fresh && sight.mm < NEAR_MM))
+        {
+            flee(tease, sight.mm); /* snatch it away */
+        }
+        else if (arrived)
+        {
             tease->wait_s = random_between(tease, OFFER_MIN_S, OFFER_MAX_S);
             enter(tease, TEASE_OFFER);
         }
         break;
     case TEASE_FLEE:
-        if (!arrived) break;
-        tease->held = 0;   /* got away */
-        if (random_unit(tease) < TAUNT_CHANCE) {
+        if (!arrived)
+            break;
+        tease->held = 0; /* got away */
+        if (random_unit(tease) < TAUNT_CHANCE)
+        {
             tease->anchor = tease->place;
             tease->wags = TAUNT_WAGS;
             tease->speed = TAUNT_SPEED;
             enter(tease, TEASE_TAUNT);
             wag(tease);
-        } else {
+        }
+        else
+        {
             hide(tease);
         }
         break;
     case TEASE_TAUNT:
-        if (tease->poked || (fresh && sight.mm < NEAR_MM)) flee(tease, sight.mm);
-        else if (arrived && tease->wags < 0) hide(tease);
-        else if (arrived) wag(tease);
+        if (tease->poked || (fresh && sight.mm < NEAR_MM))
+            flee(tease, sight.mm);
+        else if (arrived && tease->wags < 0)
+            hide(tease);
+        else if (arrived)
+            wag(tease);
         break;
     case TEASE_SULK:
-        if (!arrived || !sight.live) tease->phase_s = 0;   /* the wait starts once it is up there and can see */
-        else if (tease->phase_s >= tease->wait_s) glide(tease, &OFFERING);
+        if (!arrived || !sight.live)
+            tease->phase_s = 0; /* the wait starts once it is up there and can see */
+        else if (tease->phase_s >= tease->wait_s)
+            glide(tease, &OFFERING);
         break;
     case TEASE_CAUGHT:
-        if (tease->phase_s >= CAUGHT_S) go_to(tease, far_place(tease, &EVERYWHERE, 4), TEASE_FLEE, FLEE_SPEED);
+        if (tease->phase_s >= CAUGHT_S)
+            go_to(tease, far_place(tease, &EVERYWHERE, 4), TEASE_FLEE, FLEE_SPEED);
         break;
     }
 }
 
 ticks_t tease_pose(const place_t *place, const ticks_t *reach, const limits_t *limits)
 {
-    static const int16_t side[ARM_JOINTS] = SIDE_TICKS, lean[ARM_JOINTS] = LEAN_TICKS, rise[ARM_JOINTS] = RISE_TICKS,
-                         tilt[ARM_JOINTS] = TILT_TICKS;
+    static const int16_t side[ARM_JOINTS] = SIDE_TICKS, lean[ARM_JOINTS] = LEAN_TICKS,
+                         rise[ARM_JOINTS] = RISE_TICKS, tilt[ARM_JOINTS] = TILT_TICKS;
     ticks_t pose;
-    for (int j = 0; j < ARM_JOINTS; j++) {
-        float ticks = reach->t[j] + place->side * side[j] + place->lean * lean[j] + place->rise * rise[j]
-                    + place->tilt * tilt[j];
+    for (int j = 0; j < ARM_JOINTS; j++)
+    {
+        float ticks = reach->t[j] + place->side * side[j] + place->lean * lean[j] +
+                      place->rise * rise[j] + place->tilt * tilt[j];
         pose.t[j] = (int16_t)lroundf(clampf(ticks, limits->min[j] + LIMIT_MARGIN_TICKS,
                                             limits->max[j] - LIMIT_MARGIN_TICKS));
     }

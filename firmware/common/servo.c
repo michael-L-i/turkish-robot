@@ -7,17 +7,23 @@
 #include "board.h"
 #include "feetech.h"
 
-enum { REPLY_TIMEOUT_MS = 3, ATTEMPTS = 3 };
+enum
+{
+    REPLY_TIMEOUT_MS = 3,
+    ATTEMPTS = 3
+};
 static const uint8_t IDS[ARM_JOINTS] = {1, 2, 3, 4};
 
 /* Send one request and wait for its reply. */
 static bool transact(const uint8_t *request, size_t n, uint8_t id, uint8_t nparams, uint8_t *params)
 {
     uint8_t received[64], error;
-    for (int attempt = 0; attempt < ATTEMPTS; attempt++) {
+    for (int attempt = 0; attempt < ATTEMPTS; attempt++)
+    {
         servo_uart_clear();
         servo_uart_send(request, n);
-        for (uint32_t start = millis(); millis() - start <= REPLY_TIMEOUT_MS;) {
+        for (uint32_t start = millis(); millis() - start <= REPLY_TIMEOUT_MS;)
+        {
             size_t got = servo_uart_peek(received, sizeof received);
             if (ft_parse(received, got, request, n, id, nparams, params, &error) == 0)
                 return true;
@@ -43,11 +49,12 @@ bool servo_read(int joint, uint8_t address, uint8_t width, uint16_t *value)
 
 bool servo_read_arm(limits_t *limits, ticks_t *now, int *silent)
 {
-    for (int j = 0; j < ARM_JOINTS; j++) {
+    for (int j = 0; j < ARM_JOINTS; j++)
+    {
         uint16_t lo, hi, position;
         *silent = j;
-        if (!servo_read(j, FT_MIN_ANGLE, 2, &lo) || !servo_read(j, FT_MAX_ANGLE, 2, &hi)
-            || !servo_read(j, FT_PRESENT_POSITION, 2, &position))
+        if (!servo_read(j, FT_MIN_ANGLE, 2, &lo) || !servo_read(j, FT_MAX_ANGLE, 2, &hi) ||
+            !servo_read(j, FT_PRESENT_POSITION, 2, &position))
             return false;
         limits->min[j] = (int16_t)lo;
         limits->max[j] = (int16_t)hi;
@@ -59,13 +66,14 @@ bool servo_read_arm(limits_t *limits, ticks_t *now, int *silent)
 static int peak_lag;
 static uint8_t temperature_c[ARM_JOINTS];
 static uint16_t position[ARM_JOINTS];
-static uint8_t moved[ARM_JOINTS];   /* how far each joint travelled between its last two readings */
+static uint8_t moved[ARM_JOINTS]; /* how far each joint travelled between its last two readings */
 
 int servo_motion(void)
 {
     int most = 0;
     for (int j = 0; j < ARM_JOINTS; j++)
-        if (moved[j] > most) most = moved[j];
+        if (moved[j] > most)
+            most = moved[j];
     return most;
 }
 
@@ -88,28 +96,36 @@ const char *servo_health(const ticks_t *goal, int max_lag_ticks, int max_tempera
     uint16_t value;
     /* One joint's position per call, one temperature every fifth call. */
     *joint = (int)(count % ARM_JOINTS);
-    if (servo_read(*joint, FT_PRESENT_POSITION, 2, &value)) {
+    if (servo_read(*joint, FT_PRESENT_POSITION, 2, &value))
+    {
         silent = 0;
         int travel = abs((int)value - (int)position[*joint]);
         moved[*joint] = (uint8_t)(travel > 255 ? 255 : travel);
         position[*joint] = value;
         int lag = abs((int)value - goal->t[*joint]);
-        if (lag > peak_lag) peak_lag = lag;
-        if (lag > max_lag_ticks) return "joint fell behind its target";
-    } else if (++silent >= 5) {
+        if (lag > peak_lag)
+            peak_lag = lag;
+        if (lag > max_lag_ticks)
+            return "joint fell behind its target";
+    }
+    else if (++silent >= 5)
+    {
         silent = 0;
         return "servos stopped answering";
     }
-    if (count % 5 == 0) {
+    if (count % 5 == 0)
+    {
         *joint = (int)(count / 5 % ARM_JOINTS);
-        if (servo_read(*joint, FT_PRESENT_TEMPERATURE, 1, &value)) {
+        if (servo_read(*joint, FT_PRESENT_TEMPERATURE, 1, &value))
+        {
             /* The reading can jump several degrees for one sample while the motor
              * works hard and then fall straight back, which a servo cannot really
              * do. A joint is too hot when two readings in a row (0.4 s apart) say so. */
             static uint8_t hot_readings[ARM_JOINTS];
             temperature_c[*joint] = (uint8_t)value;
             hot_readings[*joint] = value >= max_temperature_c ? hot_readings[*joint] + 1 : 0;
-            if (hot_readings[*joint] >= 2) {
+            if (hot_readings[*joint] >= 2)
+            {
                 hot_readings[*joint] = 0;
                 return "servo too hot";
             }
@@ -127,27 +143,35 @@ static int probe(void)
     size_t n = ft_ping(request, IDS[0]);
     servo_uart_clear();
     servo_uart_send(request, n);
-    for (uint32_t start = millis(); millis() - start <= 5;) { }
+    for (uint32_t start = millis(); millis() - start <= 5;)
+    {
+    }
     size_t got = servo_uart_peek(received, sizeof received);
     printf(" got %u byte(s):", (unsigned)got);
-    for (size_t i = 0; i < got && i < 16; i++) printf(" %02X", received[i]);
-    if (ft_parse(received, got, request, n, IDS[0], 0, 0, 0) == 0) return 2;
-    if (got == 0) return 0;
+    for (size_t i = 0; i < got && i < 16; i++)
+        printf(" %02X", received[i]);
+    if (ft_parse(received, got, request, n, IDS[0], 0, 0, 0) == 0)
+        return 2;
+    if (got == 0)
+        return 0;
     return got == n && memcmp(received, request, n) == 0 ? 1 : -1;
 }
 
 bool servo_diagnose(void)
 {
-    static const char *const lines[] = {"held low", "driven high (something is connected)", "floating (nothing connected)"};
+    static const char *const lines[] = {"held low", "driven high (something is connected)",
+                                        "floating (nothing connected)"};
     static bool swapped;
     int line = servo_line(0);
     printf("link: D0 wire is %s; D1 wire is %s\n", lines[line], lines[servo_line(1)]);
     int result[2];
-    for (int attempt = 0; attempt < 2; attempt++) {
+    for (int attempt = 0; attempt < 2; attempt++)
+    {
         printf("link: %s D1/D0:", swapped ? "reversed" : "normal");
         result[attempt] = probe();
         printf("\n");
-        if (result[attempt] == 2) {
+        if (result[attempt] == 2)
+        {
             printf(swapped ? "link: servo 1 answers with D1/D0 reversed; compensating in software\n"
                            : "link: servo 1 answers\n");
             return true;
@@ -156,8 +180,9 @@ bool servo_diagnose(void)
         servo_uart_swap(swapped);
     }
     if (result[0] == 1 || result[1] == 1)
-        printf("link: the driver board hears the Nucleo but no servo answers: check the arm's power "
-               "supply and the servo cable\n");
+        printf(
+            "link: the driver board hears the Nucleo but no servo answers: check the arm's power "
+            "supply and the servo cable\n");
     else if (line == LINE_FLOATING)
         printf("link: nothing is wired to D0, or the driver board is unpowered\n");
     else

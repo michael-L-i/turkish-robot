@@ -3,7 +3,7 @@
 #include "board.h"
 #include "stm32l4xx_hal.h"
 
-#define LINE_MAX 16
+#define LINE_MAX   16
 /* The motors put spikes on the switch wire, each over in a microsecond or so. A
  * switch, even one that bounces, ends up held for milliseconds. So the pin has
  * to read active this many times in a row, about 40 us, to count. */
@@ -24,7 +24,8 @@ bool wireless_parse_line(const char *text, uint16_t *mm)
     if (text[0] != 'D' || text[1] != ':' || text[2] == '\0')
         return false;
     uint32_t value = 0;
-    for (const char *p = text + 2; *p; p++) {
+    for (const char *p = text + 2; *p; p++)
+    {
         if (*p < '0' || *p > '9')
             return false;
         value = value * 10 + (uint32_t)(*p - '0');
@@ -38,28 +39,36 @@ bool wireless_parse_line(const char *text, uint16_t *mm)
 void USART2_IRQHandler(void)
 {
     uint32_t status = USART2->ISR;
-    if (status & (USART_ISR_ORE | USART_ISR_FE | USART_ISR_NE)) {
+    if (status & (USART_ISR_ORE | USART_ISR_FE | USART_ISR_NE))
+    {
         USART2->ICR = USART_ICR_ORECF | USART_ICR_FECF | USART_ICR_NECF;
         bad_lines++;
         line_length = 0;
         overlong = false;
     }
-    if (status & USART_ISR_RXNE_RXFNE) {
+    if (status & USART_ISR_RXNE_RXFNE)
+    {
         char c = (char)USART2->RDR;
-        if (c == '\n') {
+        if (c == '\n')
+        {
             uint16_t mm;
             line[line_length] = '\0';
-            if (!overlong && wireless_parse_line(line, &mm)) {
+            if (!overlong && wireless_parse_line(line, &mm))
+            {
                 last_mm = mm;
                 last_ms = millis();
                 have_reading = true;
                 good_lines++;
-            } else if (line_length > 0 || overlong) {
+            }
+            else if (line_length > 0 || overlong)
+            {
                 bad_lines++;
             }
             line_length = 0;
             overlong = false;
-        } else if (c != '\r') {
+        }
+        else if (c != '\r')
+        {
             if (line_length < LINE_MAX - 1)
                 line[line_length++] = c;
             else
@@ -71,9 +80,11 @@ void USART2_IRQHandler(void)
 /* The switch reads active, and goes on doing so. */
 static bool held(void)
 {
-    for (int look = 0; look < KILL_LOOKS; look++) {
+    for (int look = 0; look < KILL_LOOKS; look++)
+    {
         bool high = (GPIOF->IDR & GPIO_PIN_12) != 0;
-        if (KILL_BENCH_NO ? high : !high) return false;
+        if (KILL_BENCH_NO ? high : !high)
+            return false;
     }
     return true;
 }
@@ -82,10 +93,13 @@ static bool held(void)
  * edge that begins a real press is always followed by a full look. */
 void EXTI15_10_IRQHandler(void)
 {
-    if (__HAL_GPIO_EXTI_GET_IT(GPIO_PIN_12)) {
+    if (__HAL_GPIO_EXTI_GET_IT(GPIO_PIN_12))
+    {
         __HAL_GPIO_EXTI_CLEAR_IT(GPIO_PIN_12);
-        if (held()) kill_seen = true;
-        else spikes++;
+        if (held())
+            kill_seen = true;
+        else
+            spikes++;
     }
 }
 
@@ -136,8 +150,14 @@ bool wireless_distance(uint16_t *mm, uint32_t *age_ms)
     return true;
 }
 
-uint32_t wireless_lines(void) { return good_lines; }
-uint32_t wireless_bad_lines(void) { return bad_lines; }
+uint32_t wireless_lines(void)
+{
+    return good_lines;
+}
+uint32_t wireless_bad_lines(void)
+{
+    return bad_lines;
+}
 
 bool wireless_stale(uint32_t timeout_ms)
 {
@@ -146,14 +166,27 @@ bool wireless_stale(uint32_t timeout_ms)
     return !wireless_distance(&mm, &age) || age > timeout_ms;
 }
 
-bool kill_active(void) { return held(); }
-bool kill_latched(void) { return kill_seen; }
-void kill_clear(void) { kill_seen = kill_active(); }
-uint32_t kill_spikes(void) { return spikes; }
+bool kill_active(void)
+{
+    return held();
+}
+bool kill_latched(void)
+{
+    return kill_seen;
+}
+void kill_clear(void)
+{
+    kill_seen = kill_active();
+}
+uint32_t kill_spikes(void)
+{
+    return spikes;
+}
 
 bool kill_test(void)
 {
-    if (!KILL_BENCH_NO) return false;
+    if (!KILL_BENCH_NO)
+        return false;
     /* Swap the pull-up for a pull-down for a moment. With the button open the
      * pin falls, as it does when the button is pressed. */
     MODIFY_REG(GPIOF->PUPDR, GPIO_PUPDR_PUPD12, GPIO_PUPDR_PUPD12_1);

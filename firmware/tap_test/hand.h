@@ -9,9 +9,14 @@
 #include "kinematics.h"
 #include "scan.h"
 
-enum { ZONE_COLS = 3, ZONE_ROWS = 3, ZONES = ZONE_COLS * ZONE_ROWS };
+enum
+{
+    ZONE_COLS = 3,
+    ZONE_ROWS = 3,
+    ZONES = ZONE_COLS * ZONE_ROWS
+};
 
-typedef reading_t zone_t;   /* zone k: column k % 3, row k / 3 */
+typedef reading_t zone_t; /* zone k: column k % 3, row k / 3 */
 
 /* SPAD number to program as the centre of zone k (ST's 16x16 numbering). */
 uint8_t zone_center_spad(int zone);

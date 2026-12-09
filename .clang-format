@@ -1,0 +1,23 @@
+# Layout used across the firmware, matching the EE 186 lab code:
+# four-space indents, braces on their own line, one statement per line.
+#   uvx clang-format -i <files>
+BasedOnStyle: LLVM
+IndentWidth: 4
+ColumnLimit: 100
+BreakBeforeBraces: Allman
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortBlocksOnASingleLine: Never
+AllowShortCaseLabelsOnASingleLine: false
+AllowShortEnumsOnASingleLine: true
+IndentCaseLabels: false
+PointerAlignment: Right
+AlignConsecutiveMacros: AcrossComments
+AlignTrailingComments: true
+SpacesBeforeTrailingComments: 2
+MaxEmptyLinesToKeep: 1
+# Formatting only: never reorder, rewrap or split anything the compiler sees.
+SortIncludes: false
+ReflowComments: false
+BreakStringLiterals: false

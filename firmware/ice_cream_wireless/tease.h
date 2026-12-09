@@ -21,41 +21,48 @@
 
 /* Where the cone is: how much of each of config.h's four moves away from REACH.
  * side -1..1; lean, rise and tilt 0..1. */
-typedef struct { float side, lean, rise, tilt; } place_t;
+typedef struct
+{
+    float side, lean, rise, tilt;
+} place_t;
 
 /* The newest reading from the sensor on the hand. */
-typedef struct {
-    bool live;        /* false when the radio has gone quiet */
+typedef struct
+{
+    bool live; /* false when the radio has gone quiet */
     uint16_t mm;
-    float age_s;      /* how long ago it arrived */
-    uint32_t count;   /* readings received so far: tells a new one from a repeat */
+    float age_s;    /* how long ago it arrived */
+    uint32_t count; /* readings received so far: tells a new one from a repeat */
 } sight_t;
 
-typedef enum {
-    TEASE_OFFER,    /* holding the cone still, watching */
-    TEASE_GLIDE,    /* moving it somewhere new with nobody reaching, watching for anything very near */
-    TEASE_FLEE,     /* whipping it away from a hand; the sensor is ignored */
-    TEASE_TAUNT,    /* wagging it, out of reach */
-    TEASE_HIDE,     /* waiting out of reach, watching */
-    TEASE_SULK,     /* held high, ignoring everyone: chased too long, or the radio is quiet */
-    TEASE_CAUGHT,   /* someone has hold of it: not pulling */
+typedef enum
+{
+    TEASE_OFFER, /* holding the cone still, watching */
+    TEASE_GLIDE, /* moving it somewhere new with nobody reaching, watching for anything very near */
+    TEASE_FLEE,  /* whipping it away from a hand; the sensor is ignored */
+    TEASE_TAUNT, /* wagging it, out of reach */
+    TEASE_HIDE,  /* waiting out of reach, watching */
+    TEASE_SULK,  /* held high, ignoring everyone: chased too long, or the radio is quiet */
+    TEASE_CAUGHT, /* someone has hold of it: not pulling */
 } tease_phase_t;
 
-typedef struct {
+typedef struct
+{
     tease_phase_t phase;
-    place_t place;         /* where the cone is, or is heading */
-    place_t anchor;        /* the place a taunt wags around */
-    float speed;           /* how fast to go there, ticks/s */
-    float phase_s;         /* time spent in this phase */
-    float wait_s;          /* how long this hold lasts */
-    int wags;              /* wags still to do */
-    uint16_t view_mm;      /* what the sensor saw from here on arriving; UINT16_MAX until it has looked */
-    uint16_t seen_mm;      /* the reading that set off the latest dodge */
-    uint32_t seen_count;   /* the newest reading already looked at */
-    uint32_t dodges;       /* times it fled from a hand */
-    uint32_t catches;      /* times it was caught */
-    int chased;            /* dodges in a row, without a quiet moment in between */
-    int held;              /* catches in a row, without getting away in between */
+    place_t place;  /* where the cone is, or is heading */
+    place_t anchor; /* the place a taunt wags around */
+    float speed;    /* how fast to go there, ticks/s */
+    float phase_s;  /* time spent in this phase */
+    float wait_s;   /* how long this hold lasts */
+    int wags;       /* wags still to do */
+    uint16_t
+        view_mm; /* what the sensor saw from here on arriving; UINT16_MAX until it has looked */
+    uint16_t seen_mm;    /* the reading that set off the latest dodge */
+    uint32_t seen_count; /* the newest reading already looked at */
+    uint32_t dodges;     /* times it fled from a hand */
+    uint32_t catches;    /* times it was caught */
+    int chased;          /* dodges in a row, without a quiet moment in between */
+    int held;            /* catches in a row, without getting away in between */
     uint32_t random;
     bool poked;
 } tease_t;

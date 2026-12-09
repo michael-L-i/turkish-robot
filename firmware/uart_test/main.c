@@ -15,7 +15,8 @@ int main(void)
     wireless_init();
     printf("\r\nuart_test: ESP32 -> A0 (PA3), kill switch on PF12\r\n");
 
-    for (;;) {
+    for (;;)
+    {
         uint16_t mm = 0;
         uint32_t age = 0;
         bool have = wireless_distance(&mm, &age);
@@ -27,9 +28,8 @@ int main(void)
             kill_clear();
 
         printf("dist %s%u mm  age %lu ms  good %lu  bad %lu  %s  kill pin %s latched %s\r\n",
-               have ? "" : "-", have ? mm : 0, (unsigned long)age,
-               (unsigned long)wireless_lines(), (unsigned long)wireless_bad_lines(),
-               stale ? "FAULT(no data)" : "ok",
+               have ? "" : "-", have ? mm : 0, (unsigned long)age, (unsigned long)wireless_lines(),
+               (unsigned long)wireless_bad_lines(), stale ? "FAULT(no data)" : "ok",
                kill_active() ? "HIGH" : "low", kill_latched() ? "YES" : "no");
         HAL_Delay(250);
     }

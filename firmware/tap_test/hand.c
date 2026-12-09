@@ -24,14 +24,16 @@ bool hand_locate(const zone_t zones[ZONES], vec3_t *hand, int *zones_covered)
     for (int k = 0; k < ZONES; k++)
         if (zones[k].valid && zones[k].mm >= HAND_MIN_MM && zones[k].mm < nearest)
             nearest = zones[k].mm;
-    if (zones_covered) *zones_covered = 0;
+    if (zones_covered)
+        *zones_covered = 0;
     if (nearest > HAND_MAX_MM)
         return false;
 
     /* Average the zones at about the same depth as the nearest one. */
     float column = 0, row = 0, depth = 0;
     int count = 0;
-    for (int k = 0; k < ZONES; k++) {
+    for (int k = 0; k < ZONES; k++)
+    {
         if (!zones[k].valid || zones[k].mm < HAND_MIN_MM || zones[k].mm > nearest + HAND_DEPTH_MM)
             continue;
         column += k % ZONE_COLS - 1;
@@ -48,6 +50,7 @@ bool hand_locate(const zone_t zones[ZONES], vec3_t *hand, int *zones_covered)
     hand->x = origin.x + depth * bore.x + across * col.x + along * rw.x;
     hand->y = origin.y + depth * bore.y + across * col.y + along * rw.y;
     hand->z = origin.z + depth * bore.z + across * col.z + along * rw.z;
-    if (zones_covered) *zones_covered = count;
+    if (zones_covered)
+        *zones_covered = count;
     return true;
 }

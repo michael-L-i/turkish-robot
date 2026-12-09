@@ -9,7 +9,8 @@ void slew_start(slew_t *slew, const ticks_t *at)
     slew->speed = 0;
 }
 
-bool slew_step(slew_t *slew, const ticks_t *target, float max_speed, float acceleration, float dt, ticks_t *goal)
+bool slew_step(slew_t *slew, const ticks_t *target, float max_speed, float acceleration, float dt,
+               ticks_t *goal)
 {
     /* Distance is measured on the joint with furthest to go; the others scale to match. */
     float distance = 0;
@@ -21,8 +22,10 @@ bool slew_step(slew_t *slew, const ticks_t *target, float max_speed, float accel
     speed = fminf(speed, sqrtf(2.0f * acceleration * distance));
     float step = speed * dt;
     bool arrived = distance <= step || distance < 0.5f;
-    for (int j = 0; j < ARM_JOINTS; j++) {
-        slew->at[j] = arrived ? target->t[j] : slew->at[j] + (target->t[j] - slew->at[j]) * step / distance;
+    for (int j = 0; j < ARM_JOINTS; j++)
+    {
+        slew->at[j] =
+            arrived ? target->t[j] : slew->at[j] + (target->t[j] - slew->at[j]) * step / distance;
         goal->t[j] = (int16_t)lroundf(slew->at[j]);
     }
     slew->speed = arrived ? 0 : speed;

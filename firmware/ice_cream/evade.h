@@ -17,15 +17,25 @@
 #include "arm.h"
 #include "scan.h"
 
-enum { QUADS = 4 };   /* quadrant k: column k % 2, row k / 2 */
+enum
+{
+    QUADS = 4
+}; /* quadrant k: column k % 2, row k / 2 */
 
-typedef struct { float level, x, y; } threat_t;   /* level 0..1; x: side, y: +1 customer side, -1 arm side */
-typedef struct { float side, up, back; } dodge_t; /* cone offset from the offer pose: side -1..1, up and back 0..1 */
+typedef struct
+{
+    float level, x, y;
+} threat_t; /* level 0..1; x: side, y: +1 customer side, -1 arm side */
+typedef struct
+{
+    float side, up, back;
+} dodge_t; /* cone offset from the offer pose: side -1..1, up and back 0..1 */
 
-typedef struct {
+typedef struct
+{
     dodge_t dodge;
     float calm_s, cornered_s, escape_s;
-    float heading;     /* which way it last ran sideways, +1 or -1 */
+    float heading; /* which way it last ran sideways, +1 or -1 */
 } evade_t;
 
 /* SPAD number to program as the centre of quadrant k (8x8 SPADs each). */

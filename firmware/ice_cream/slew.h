@@ -10,13 +10,15 @@
 
 #include "arm.h"
 
-typedef struct {
-    float at[ARM_JOINTS];   /* commanded position, ticks */
-    float speed;            /* of the fastest joint, ticks/s */
+typedef struct
+{
+    float at[ARM_JOINTS]; /* commanded position, ticks */
+    float speed;          /* of the fastest joint, ticks/s */
 } slew_t;
 
 void slew_start(slew_t *slew, const ticks_t *at);
 /* Advance one time step. Fills `goal` with the pose to command; true once it has arrived. */
-bool slew_step(slew_t *slew, const ticks_t *target, float max_speed, float acceleration, float dt, ticks_t *goal);
+bool slew_step(slew_t *slew, const ticks_t *target, float max_speed, float acceleration, float dt,
+               ticks_t *goal);
 
 #endif

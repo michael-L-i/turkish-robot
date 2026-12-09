@@ -8,8 +8,15 @@
 #include "slew.h"
 
 static int failures;
-#define CHECK(condition) do { if (!(condition)) { failures++; \
-    printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #condition); } } while (0)
+#define CHECK(condition)                                                                           \
+    do                                                                                             \
+    {                                                                                              \
+        if (!(condition))                                                                          \
+        {                                                                                          \
+            failures++;                                                                            \
+            printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #condition);                            \
+        }                                                                                          \
+    } while (0)
 #define NEAR(a, b, tolerance) (fabsf((a) - (b)) <= (tolerance))
 
 static const float DT = CONTROL_PERIOD_MS / 1000.0f;
@@ -27,15 +34,16 @@ static threat_t see(uint16_t q0, uint16_t q1, uint16_t q2, uint16_t q3)
 
 static void run(evade_t *evade, threat_t threat, float seconds)
 {
-    for (float t = 0; t < seconds; t += DT) evade_step(evade, threat, DT);
+    for (float t = 0; t < seconds; t += DT)
+        evade_step(evade, threat, DT);
 }
 
 static void test_threat(void)
 {
     CHECK(quad_center_spad(0) == 128 + 8 * 4 + 3 && quad_center_spad(3) == 127 - 8 * 12 - 3);
-    CHECK(see(0, 0, 0, 0).level == 0);                       /* nothing valid */
-    CHECK(see(900, 900, 900, 900).level == 0);               /* only the ceiling */
-    CHECK(see(20, 20, 20, 20).level == 0);                   /* too close to be real */
+    CHECK(see(0, 0, 0, 0).level == 0);         /* nothing valid */
+    CHECK(see(900, 900, 900, 900).level == 0); /* only the ceiling */
+    CHECK(see(20, 20, 20, 20).level == 0);     /* too close to be real */
     threat_t left = see(300, 0, 300, 0);
     CHECK(left.level > 0.5f && left.x == -SIDE_SIGN && left.y == 0);
     threat_t top = see(300, 300, 0, 0);
@@ -57,23 +65,31 @@ static void test_threat(void)
 static void test_evade(void)
 {
     evade_t evade;
-    threat_t left = {1, -1, 0}, right = {1, 1, 0}, customer = {1, 0, 1}, behind = {1, 0, -1}, under = {1, 0, 0}, none = {0, 0, 0};
+    threat_t left = {1, -1, 0}, right = {1, 1, 0}, customer = {1, 0, 1}, behind = {1, 0, -1},
+             under = {1, 0, 0}, none = {0, 0, 0};
 
-    evade_reset(&evade); run(&evade, left, 0.1f);           /* hand on the left: up, right and back */
+    evade_reset(&evade);
+    run(&evade, left, 0.1f); /* hand on the left: up, right and back */
     CHECK(evade.dodge.side > 0.4f && evade.dodge.up > 0.4f && evade.dodge.back > 0.4f);
-    evade_reset(&evade); run(&evade, right, 0.1f);
+    evade_reset(&evade);
+    run(&evade, right, 0.1f);
     CHECK(evade.dodge.side < -0.4f && evade.dodge.up > 0.4f);
-    evade_reset(&evade); run(&evade, customer, 0.1f);        /* reaching in from the front: back, up, swerve */
+    evade_reset(&evade);
+    run(&evade, customer, 0.1f); /* reaching in from the front: back, up, swerve */
     CHECK(evade.dodge.back > 0.4f && evade.dodge.up > 0.4f && fabsf(evade.dodge.side) > 0.4f);
-    evade_reset(&evade); run(&evade, behind, 0.1f);          /* hand on the arm's side: do not back into it */
+    evade_reset(&evade);
+    run(&evade, behind, 0.1f); /* hand on the arm's side: do not back into it */
     CHECK(evade.dodge.back == 0 && evade.dodge.up > 0.4f);
-    evade_reset(&evade); run(&evade, under, 1.0f);           /* never past the end of its travel */
+    evade_reset(&evade);
+    run(&evade, under, 1.0f); /* never past the end of its travel */
     CHECK(evade.dodge.up == 1.0f && evade.dodge.back == 1.0f && fabsf(evade.dodge.side) == 1.0f);
-    evade_reset(&evade); run(&evade, (threat_t){0.2f, -1, 0}, 0.1f);   /* a low hand moves it less */
+    evade_reset(&evade);
+    run(&evade, (threat_t){0.2f, -1, 0}, 0.1f); /* a low hand moves it less */
     CHECK(evade.dodge.side > 0.05f && evade.dodge.side < 0.2f);
 
     /* Hand gone: hold, then drift back to the offer pose. */
-    evade_reset(&evade); run(&evade, left, 0.1f);
+    evade_reset(&evade);
+    run(&evade, left, 0.1f);
     float dodged = evade.dodge.side;
     run(&evade, none, HOLD_S - 0.1f);
     CHECK(evade.dodge.side == dodged);
@@ -81,13 +97,14 @@ static void test_evade(void)
     CHECK(evade.dodge.side == 0 && evade.dodge.up == 0 && evade.dodge.back == 0);
 
     /* Pinned at the sideways limit: escape over the top to the other side, ignoring the hand on the way. */
-    evade_reset(&evade); run(&evade, left, 0.3f);
+    evade_reset(&evade);
+    run(&evade, left, 0.3f);
     CHECK(evade.dodge.side == 1.0f);
     run(&evade, left, CORNERED_S + 0.05f);
     CHECK(evade.dodge.side == -1.0f && evade.dodge.up == 1.0f);
     run(&evade, left, ESCAPE_S * 0.4f);
     CHECK(evade.dodge.side == -1.0f);
-    run(&evade, left, ESCAPE_S);                             /* then it reacts again */
+    run(&evade, left, ESCAPE_S); /* then it reacts again */
     CHECK(evade.dodge.side > -1.0f);
 }
 
@@ -96,9 +113,11 @@ static void test_pose(void)
     static const int16_t side[] = SIDE_TICKS, up[] = UP_TICKS, back[] = BACK_TICKS;
     dodge_t none = {0, 0, 0}, all = {1, 1, 1};
     ticks_t pose = dodge_pose(&none, &OFFER, &LIMITS);
-    for (int j = 0; j < ARM_JOINTS; j++) CHECK(pose.t[j] == OFFER.t[j]);
+    for (int j = 0; j < ARM_JOINTS; j++)
+        CHECK(pose.t[j] == OFFER.t[j]);
     pose = dodge_pose(&all, &OFFER, &LIMITS);
-    for (int j = 0; j < ARM_JOINTS; j++) CHECK(pose.t[j] == OFFER.t[j] + side[j] + up[j] + back[j]);
+    for (int j = 0; j < ARM_JOINTS; j++)
+        CHECK(pose.t[j] == OFFER.t[j] + side[j] + up[j] + back[j]);
     /* Never commanded past a servo's limit. */
     ticks_t edge = OFFER;
     edge.t[PAN] = LIMITS.max[PAN] - 100;
@@ -113,9 +132,10 @@ static void test_slew(void)
     slew_start(&slew, &REST);
     int ticks = 0;
     bool arrived = false;
-    while (!arrived && ticks < 1000) {
+    while (!arrived && ticks < 1000)
+    {
         arrived = slew_step(&slew, &OFFER, MOVE_SPEED, ACCELERATION, DT, &goal);
-        for (int j = 0; j < ARM_JOINTS; j++)   /* speed limit, on every joint */
+        for (int j = 0; j < ARM_JOINTS; j++) /* speed limit, on every joint */
             CHECK(abs(goal.t[j] - previous.t[j]) <= MOVE_SPEED * DT + 1.0f);
         /* Straight line: lift has covered the same fraction of its journey as elbow. */
         float lift = (float)(goal.t[LIFT] - REST.t[LIFT]) / (OFFER.t[LIFT] - REST.t[LIFT]);
@@ -125,15 +145,17 @@ static void test_slew(void)
         ticks++;
     }
     CHECK(arrived && slew.speed == 0);
-    for (int j = 0; j < ARM_JOINTS; j++) CHECK(goal.t[j] == OFFER.t[j]);
-    float seconds = ticks * DT;   /* 1400 ticks at 900/s, plus speeding up and slowing down */
+    for (int j = 0; j < ARM_JOINTS; j++)
+        CHECK(goal.t[j] == OFFER.t[j]);
+    float seconds = ticks * DT; /* 1400 ticks at 900/s, plus speeding up and slowing down */
     CHECK(seconds > 1400 / MOVE_SPEED && seconds < 1400 / MOVE_SPEED + 0.3f);
 
     /* Starts gently, and a target that jumps away mid-move is still reached. */
     slew_start(&slew, &REST);
     slew_step(&slew, &OFFER, MOVE_SPEED, ACCELERATION, DT, &goal);
     CHECK(abs(goal.t[ELBOW] - REST.t[ELBOW]) <= ACCELERATION * DT * DT + 1.0f);
-    for (int i = 0; i < 20; i++) slew_step(&slew, &OFFER, DODGE_SPEED, ACCELERATION, DT, &goal);
+    for (int i = 0; i < 20; i++)
+        slew_step(&slew, &OFFER, DODGE_SPEED, ACCELERATION, DT, &goal);
     for (ticks = 0, arrived = false; !arrived && ticks < 1000; ticks++)
         arrived = slew_step(&slew, &REST, DODGE_SPEED, ACCELERATION, DT, &goal);
     CHECK(arrived && goal.t[LIFT] == REST.t[LIFT] && goal.t[ELBOW] == REST.t[ELBOW]);
@@ -145,6 +167,7 @@ int main(void)
     test_evade();
     test_pose();
     test_slew();
-    printf(failures ? "ice cream: %d check(s) FAILED\n" : "ice cream: all checks passed\n", failures);
+    printf(failures ? "ice cream: %d check(s) FAILED\n" : "ice cream: all checks passed\n",
+           failures);
     return failures != 0;
 }

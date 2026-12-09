@@ -8,8 +8,14 @@
 
 #include "arm.h"
 
-typedef struct { float x, y, z; } vec3_t;
-typedef struct { float q[ARM_JOINTS]; } joints_t;   /* radians, URDF sign and zero */
+typedef struct
+{
+    float x, y, z;
+} vec3_t;
+typedef struct
+{
+    float q[ARM_JOINTS];
+} joints_t; /* radians, URDF sign and zero */
 
 /* Joint zero is the middle of each servo's stored range (lerobot calibration). */
 joints_t ticks_to_joints(const limits_t *limits, const ticks_t *ticks);
