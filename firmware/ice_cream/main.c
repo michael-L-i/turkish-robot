@@ -1,14 +1,13 @@
-/* Turkish ice cream: hold the cone out over the sensor, and keep it away from
- * any hand that reaches for it: up, sideways and backward.
- *
- * IDLE       arm limp; prints what the sensor sees. Blue button starts.
- * UNFOLD     rest pose -> offer pose.
- * CALIBRATE  one second with no hand, learning what the empty view looks like.
- * PLAY       dodging. Blue button folds.
- * FAULT      something went wrong; the arm folded itself and went limp.
- *
- * The arm always returns to its rest pose before its motors are released.
- */
+// Turkish ice cream: hold the cone out over the sensor, and keep it away from
+// any hand that reaches for it: up, sideways and backward.
+//
+// IDLE       arm limp; prints what the sensor sees. Blue button starts.
+// UNFOLD     rest pose -> offer pose.
+// CALIBRATE  one second with no hand, learning what the empty view looks like.
+// PLAY       dodging. Blue button folds.
+// FAULT      something went wrong; the arm folded itself and went limp.
+//
+// The arm always returns to its rest pose before its motors are released.
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -34,17 +33,26 @@ typedef enum
 
 static state_t state = IDLE;
 static limits_t limits;
-static ticks_t rest, offer, target, goal;
+static ticks_t rest;
+static ticks_t offer;
+static ticks_t target;
+static ticks_t goal;
 static slew_t slew;
 static evade_t evade;
 static reading_t quads[QUADS];
 static uint16_t empty_mm[QUADS];
 static uint32_t state_since;
-static bool guarded, faulted;
+static bool guarded;
+static bool faulted;
 
 static int clamp(int value, int lo, int hi)
 {
-    return value < lo ? lo : value > hi ? hi : value;
+    if (value < lo)
+        return lo;
+    if (value > hi)
+        return hi;
+
+    return value;
 }
 
 static void enter(state_t next)
@@ -53,17 +61,21 @@ static void enter(state_t next)
     state_since = millis();
 }
 
-/* Rest and offer poses for the arm as it stands. Rest sits on the stops that
- * the offer pose moves away from; a joint the offer leaves alone stays put. */
+// Rest and offer poses for the arm as it stands. Rest sits on the stops that
+// the offer pose moves away from; a joint the offer leaves alone stays put.
 static void set_poses(const ticks_t *now)
 {
     static const int16_t from_rest[ARM_JOINTS] = OFFER_FROM_REST;
     for (int j = 0; j < ARM_JOINTS; j++)
     {
-        int lo = limits.min[j] + 10, hi = limits.max[j] - 10;
-        rest.t[j] = (int16_t)(from_rest[j] > 0   ? lo
-                              : from_rest[j] < 0 ? hi
-                                                 : clamp(now->t[j], lo, hi));
+        int lo = limits.min[j] + 10;
+        int hi = limits.max[j] - 10;
+        if (from_rest[j] > 0)
+            rest.t[j] = (int16_t)lo;
+        else if (from_rest[j] < 0)
+            rest.t[j] = (int16_t)hi;
+        else
+            rest.t[j] = (int16_t)clamp(now->t[j], lo, hi);
         offer.t[j] = (int16_t)clamp(rest.t[j] + from_rest[j], limits.min[j] + LIMIT_MARGIN_TICKS,
                                     limits.max[j] - LIMIT_MARGIN_TICKS);
     }
@@ -77,7 +89,7 @@ static bool folded(const ticks_t *now)
 
 static void release(void)
 {
-    HAL_Delay(600); /* let the arm settle on its rest stop */
+    HAL_Delay(600);  // let the arm settle on its rest stop
     for (int i = 0; i < 3; i++)
     {
         servo_torque(false);
@@ -89,7 +101,7 @@ static void release(void)
     enter(faulted ? FAULT : IDLE);
 }
 
-/* Fold from wherever the arm is. Below the offer pose it goes straight to rest. */
+// Fold from wherever the arm is. Below the offer pose it goes straight to rest.
 static void fold(void)
 {
     bool below_offer = state == UNFOLD || state == TO_REST;
@@ -110,7 +122,7 @@ static void power_on(const ticks_t *now)
 {
     slew_start(&slew, now);
     goal = *now;
-    servo_goal(&goal); /* goal = where it already is, before power comes on */
+    servo_goal(&goal);  // goal = where it already is, before power comes on
     HAL_Delay(20);
     servo_torque(true);
     led(LED_BLUE, true);
@@ -155,8 +167,8 @@ static void try_start(void)
     enter(UNFOLD);
 }
 
-/* If the Nucleo was reset while the arm was powered, the arm is still holding
- * a pose. Take over and fold it rather than leaving it stuck in the air. */
+// If the Nucleo was reset while the arm was powered, the arm is still holding
+// a pose. Take over and fold it rather than leaving it stuck in the air.
 static void recover_after_reset(void)
 {
     ticks_t now;
@@ -175,7 +187,7 @@ static void recover_after_reset(void)
     enter(folded(&now) ? TO_REST : TO_OFFER);
 }
 
-/* Runs every CONTROL_PERIOD_MS while the arm is powered. */
+// Runs every CONTROL_PERIOD_MS while the arm is powered.
 static void control_tick(void)
 {
     const float dt = CONTROL_PERIOD_MS / 1000.0f;
@@ -260,13 +272,19 @@ static void print_idle(void)
             printf("  ---");
     }
     if (threat.level > 0.05f)
-        printf("   hand %d%%: cone would run up, side %+d%s\n", (int)(threat.level * 100),
-               threat.x > DEADBAND    ? -1
-               : threat.x < -DEADBAND ? 1
-                                      : 0,
+    {
+        int side = 0;
+        if (threat.x > DEADBAND)
+            side = -1;
+        else if (threat.x < -DEADBAND)
+            side = 1;
+        printf("   hand %d%%: cone would run up, side %+d%s\n", (int)(threat.level * 100), side,
                threat.y > -DEADBAND ? ", back" : "");
+    }
     else
+    {
         printf("   no hand\n");
+    }
 }
 
 int main(void)
@@ -279,7 +297,9 @@ int main(void)
     printf("\nturkish-robot ice cream. Blue button: start / fold. Arm stays limp until then.\n");
     HAL_Delay(50);
     recover_after_reset();
-    uint32_t last_tick = 0, last_print = 0, last_link = 0;
+    uint32_t last_tick = 0;
+    uint32_t last_print = 0;
+    uint32_t last_link = 0;
 
     for (;;)
     {

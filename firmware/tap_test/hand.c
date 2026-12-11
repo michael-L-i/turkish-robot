@@ -6,8 +6,8 @@
 
 uint8_t zone_center_spad(int zone)
 {
-    /* Optical centre is column 8, row 7 (SPAD 199). Rows count down the array;
-     * ST numbers the top half 128.. upward by column and the bottom half 127.. downward. */
+    // Optical centre is column 8, row 7 (SPAD 199). Rows count down the array;
+    // ST numbers the top half 128.. upward by column and the bottom half 127.. downward.
     int column = 8 + (zone % ZONE_COLS - 1) * ZONE_STEP_SPADS;
     int row = 7 + (zone / ZONE_COLS - 1) * ZONE_STEP_SPADS;
     return (uint8_t)(row < 8 ? 128 + 8 * column + row : 127 - 8 * column - (row - 8));
@@ -29,8 +29,10 @@ bool hand_locate(const zone_t zones[ZONES], vec3_t *hand, int *zones_covered)
     if (nearest > HAND_MAX_MM)
         return false;
 
-    /* Average the zones at about the same depth as the nearest one. */
-    float column = 0, row = 0, depth = 0;
+    // Average the zones at about the same depth as the nearest one.
+    float column = 0;
+    float row = 0;
+    float depth = 0;
     int count = 0;
     for (int k = 0; k < ZONES; k++)
     {

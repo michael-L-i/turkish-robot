@@ -31,7 +31,8 @@ struct __attribute__((packed)) Packet
 Adafruit_VL53L1X sensor(-1, -1);
 bool haveSensor = false;
 uint32_t seq = 0;
-volatile uint32_t sentOk = 0, sentFail = 0;
+volatile uint32_t sentOk = 0;
+volatile uint32_t sentFail = 0;
 
 void onSent(const wifi_tx_info_t *info, esp_now_send_status_t status)
 {

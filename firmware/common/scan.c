@@ -5,10 +5,14 @@
 #include "board.h"
 #include "vl53l1x.h"
 
-static uint8_t centers[16], size;
-static uint16_t budget, period;
-static int count, zone;
-static bool ok, skip_one;
+static uint8_t centers[16];
+static uint8_t size;
+static uint16_t budget;
+static uint16_t period;
+static int count;
+static int zone;
+static bool ok;
+static bool skip_one;
 static uint32_t seen;
 
 void scan_setup(const uint8_t *zone_centers, int zone_count, uint8_t size_spads, uint16_t budget_ms,
@@ -30,7 +34,7 @@ bool scan_ok(void)
 void scan_restart(void)
 {
     zone = 0;
-    skip_one = true; /* the measurement in progress used the old zone */
+    skip_one = true;  // the measurement in progress used the old zone
     if (ok)
         tof_set_zone_center(centers[0]);
 }
@@ -57,8 +61,9 @@ int scan_poll(reading_t *reading, bool may_start)
         return -1;
     }
     seen = millis();
-    /* Aim the next measurement before releasing the sensor to start it. */
-    int measured = zone, next = skip_one ? zone : (zone + 1) % count;
+    // Aim the next measurement before releasing the sensor to start it.
+    int measured = zone;
+    int next = skip_one ? zone : (zone + 1) % count;
     tof_set_zone_center(centers[next]);
     if (!tof_read(&reading->mm, &reading->valid))
         return -1;

@@ -1,28 +1,27 @@
-/* Sensor-only check for the VL53L1X time-of-flight breakout on a NUCLEO-L4R5ZI-P.
- *
- * Standalone and bare-metal: it never touches the servo bus or the arm.
- * It scans I2C1, starts the sensor in short-distance mode and streams one line
- * per reading over the ST-Link USB serial port (115200 8N1):
- *
- *   D,<ms since boot>,<distance mm>,<range status>,<signal kcps>,<ambient kcps>
- *   # free-text progress        E,<what went wrong>
- *
- * Wiring: VIN -> 3V3, GND -> GND, SDA -> D14 (PB9), SCL -> D15 (PB8).
- * LEDs:   blue (LD2) = something valid closer than NEAR_MM,
- *         red  (LD3) = sensor not answering.
- */
+// Sensor-only check for the VL53L1X time-of-flight breakout on a NUCLEO-L4R5ZI-P.
+//
+// Standalone and bare-metal: it never touches the servo bus or the arm.
+// It scans I2C1, starts the sensor in short-distance mode and streams one line
+// per reading over the ST-Link USB serial port (115200 8N1):
+//
+//   D,<ms since boot>,<distance mm>,<range status>,<signal kcps>,<ambient kcps>
+//   # free-text progress        E,<what went wrong>
+//
+// Wiring: VIN -> 3V3, GND -> GND, SDA -> D14 (PB9), SCL -> D15 (PB8).
+// LEDs:   blue (LD2) = something valid closer than NEAR_MM,
+//         red  (LD3) = sensor not answering.
 #include <stdbool.h>
 #include <stdint.h>
 
 #include "stm32l4xx.h"
 
-#define CLOCK_HZ    4000000u /* MSI, the reset default */
+#define CLOCK_HZ    4000000u  // MSI, the reset default
 #define BAUD        115200u
 #define TOF_ADDRESS 0x29
-#define NEAR_MM     300 /* blue LED threshold; the Mac viewer has its own */
-#define BUDGET_MS   50  /* one reading every 50 ms = 20 per second */
+#define NEAR_MM     300  // blue LED threshold; the Mac viewer has its own
+#define BUDGET_MS   50   // one reading every 50 ms = 20 per second
 
-/* ---------------------------------------------------------------- time */
+// ---------------------------------------------------------------- time
 
 static volatile uint32_t now_ms;
 void SysTick_Handler(void)
@@ -38,12 +37,12 @@ static void delay_ms(uint32_t ms)
     }
 }
 
-/* -------------------------------------------------------------- serial */
+// -------------------------------------------------------------- serial
 
 static void uart_init(void)
 {
-    /* LPUART1 on PG7 (TX) / PG8 (RX) is wired to the ST-Link virtual COM port.
-     * Port G is powered from VDDIO2, which has to be switched on first. */
+    // LPUART1 on PG7 (TX) / PG8 (RX) is wired to the ST-Link virtual COM port.
+    // Port G is powered from VDDIO2, which has to be switched on first.
     RCC->APB1ENR1 |= RCC_APB1ENR1_PWREN;
     PWR->CR2 |= PWR_CR2_IOSV;
     RCC->AHB2ENR |= RCC_AHB2ENR_GPIOGEN;
@@ -51,7 +50,7 @@ static void uart_init(void)
     (void)RCC->APB1ENR2;
 
     GPIOG->MODER = (GPIOG->MODER & ~(GPIO_MODER_MODE7 | GPIO_MODER_MODE8)) | GPIO_MODER_MODE7_1 |
-                   GPIO_MODER_MODE8_1; /* alternate function */
+                   GPIO_MODER_MODE8_1;  // alternate function
     GPIOG->AFR[0] = (GPIOG->AFR[0] & ~GPIO_AFRL_AFSEL7) | (8u << GPIO_AFRL_AFSEL7_Pos);
     GPIOG->AFR[1] = (GPIOG->AFR[1] & ~GPIO_AFRH_AFSEL8) | (8u << GPIO_AFRH_AFSEL8_Pos);
 
@@ -94,11 +93,11 @@ static void put_hex8(uint8_t value)
     put_char(hex[value & 15]);
 }
 
-/* ---------------------------------------------------------------- LEDs */
+// ---------------------------------------------------------------- LEDs
 
 static void leds_init(void)
 {
-    /* GPIOB clock is enabled in i2c_init(). LD2 blue = PB7, LD3 red = PB14. */
+    // GPIOB clock is enabled in i2c_init(). LD2 blue = PB7, LD3 red = PB14.
     GPIOB->MODER = (GPIOB->MODER & ~(GPIO_MODER_MODE7 | GPIO_MODER_MODE14)) | GPIO_MODER_MODE7_0 |
                    GPIO_MODER_MODE14_0;
 }
@@ -108,7 +107,7 @@ static void led(uint32_t pin, bool on)
     GPIOB->BSRR = on ? (1u << pin) : (1u << (pin + 16));
 }
 
-/* ----------------------------------------------------------------- I2C */
+// ----------------------------------------------------------------- I2C
 
 enum
 {
@@ -117,16 +116,18 @@ enum
     I2C_TIMEOUT_MS = 20
 };
 
-static bool scl_connected, sda_connected; /* sensor board's pull-up seen on the line */
+// sensor board's pull-up seen on the line
+static bool scl_connected;
+static bool sda_connected;
 
-/* Returns a description of a line that is held low, or NULL if the bus idles high. */
+// Returns a description of a line that is held low, or NULL if the bus idles high.
 static const char *i2c_init(void)
 {
     RCC->AHB2ENR |= RCC_AHB2ENR_GPIOBEN;
     RCC->APB1ENR1 |= RCC_APB1ENR1_I2C1EN;
     (void)RCC->APB1ENR1;
 
-    /* First look at the raw lines as pulled-up inputs: both must idle high. */
+    // First look at the raw lines as pulled-up inputs: both must idle high.
     GPIOB->MODER &= ~(GPIO_MODER_MODE8 | GPIO_MODER_MODE9);
     GPIOB->PUPDR = (GPIOB->PUPDR & ~(GPIO_PUPDR_PUPD8 | GPIO_PUPDR_PUPD9)) | GPIO_PUPDR_PUPD8_0 |
                    GPIO_PUPDR_PUPD9_0;
@@ -140,9 +141,9 @@ static const char *i2c_init(void)
     else if (!(lines & (1u << SDA_PIN)))
         stuck = "SDA (D14) is held low";
 
-    /* Then pull them down weakly (about 40k). The breakout's own 10k pull-ups
-     * win if it is connected and powered, so a line that now reads low has no
-     * sensor board on it. */
+    // Then pull them down weakly (about 40k). The breakout's own 10k pull-ups
+    // win if it is connected and powered, so a line that now reads low has no
+    // sensor board on it.
     GPIOB->PUPDR = (GPIOB->PUPDR & ~(GPIO_PUPDR_PUPD8 | GPIO_PUPDR_PUPD9)) | GPIO_PUPDR_PUPD8_1 |
                    GPIO_PUPDR_PUPD9_1;
     delay_ms(2);
@@ -152,14 +153,14 @@ static const char *i2c_init(void)
     GPIOB->PUPDR = (GPIOB->PUPDR & ~(GPIO_PUPDR_PUPD8 | GPIO_PUPDR_PUPD9)) | GPIO_PUPDR_PUPD8_0 |
                    GPIO_PUPDR_PUPD9_0;
 
-    GPIOB->OTYPER |= (1u << SCL_PIN) | (1u << SDA_PIN); /* open drain */
+    GPIOB->OTYPER |= (1u << SCL_PIN) | (1u << SDA_PIN);  // open drain
     GPIOB->AFR[1] = (GPIOB->AFR[1] & ~(GPIO_AFRH_AFSEL8 | GPIO_AFRH_AFSEL9)) |
                     (4u << GPIO_AFRH_AFSEL8_Pos) | (4u << GPIO_AFRH_AFSEL9_Pos);
     GPIOB->MODER |= GPIO_MODER_MODE8_1 | GPIO_MODER_MODE9_1;
 
     I2C1->CR1 = 0;
-    /* 4 MHz kernel clock, 250 ns ticks: SCL low 5 us, high 4 us (about 100 kHz),
-     * data setup 1 us, data hold 250 ns. */
+    // 4 MHz kernel clock, 250 ns ticks: SCL low 5 us, high 4 us (about 100 kHz),
+    // data setup 1 us, data hold 250 ns.
     I2C1->TIMINGR = (3u << I2C_TIMINGR_SCLDEL_Pos) | (1u << I2C_TIMINGR_SDADEL_Pos) |
                     (0x0Fu << I2C_TIMINGR_SCLH_Pos) | 0x13u;
     I2C1->CR1 = I2C_CR1_PE;
@@ -175,7 +176,7 @@ static void i2c_recover(void)
     I2C1->CR1 |= I2C_CR1_PE;
 }
 
-/* Wait for any of `flags`; false on NACK or timeout (bus left idle either way). */
+// Wait for any of `flags`; false on NACK or timeout (bus left idle either way).
 static bool i2c_wait(uint32_t flags)
 {
     uint32_t start = now_ms;
@@ -188,7 +189,7 @@ static bool i2c_wait(uint32_t flags)
             {
             }
             I2C1->ICR = I2C_ICR_NACKCF | I2C_ICR_STOPCF;
-            I2C1->ISR = I2C_ISR_TXE; /* flush TXDR */
+            I2C1->ISR = I2C_ISR_TXE;  // flush TXDR
             return false;
         }
         if (isr & flags)
@@ -235,26 +236,28 @@ static bool i2c_read(uint8_t address, uint8_t *data, uint32_t count)
     return true;
 }
 
-/* Wiring finder: weakly pull every spare pin down and list the ones that still
- * read high. Those have something pulling them up, such as the sensor board's
- * SDA or SCL wire landing in the wrong hole. */
+// Wiring finder: weakly pull every spare pin down and list the ones that still
+// read high. Those have something pulling them up, such as the sensor board's
+// SDA or SCL wire landing in the wrong hole.
 static void pin_survey(void)
 {
     static GPIO_TypeDef *const ports[] = {GPIOA, GPIOB, GPIOC, GPIOD, GPIOE, GPIOF, GPIOG};
-    /* Not touched: SWD and USB (A), LEDs (B7, B14), 32 kHz crystal (C), serial (G7, G8). */
+    // Not touched: SWD and USB (A), LEDs (B7, B14), 32 kHz crystal (C), serial (G7, G8).
     static const uint16_t skip[] = {0x7800, 0x4080, 0xC000, 0, 0, 0, 0x0180};
-    RCC->AHB2ENR |= 0x7Fu; /* GPIOA..GPIOG clocks */
+    RCC->AHB2ENR |= 0x7Fu;  // GPIOA..GPIOG clocks
     (void)RCC->AHB2ENR;
     put("# pins pulled high from outside:");
     for (unsigned port = 0; port < 7; port++)
     {
         GPIO_TypeDef *gpio = ports[port];
-        uint32_t moder = gpio->MODER, pupdr = gpio->PUPDR, mask = 0;
+        uint32_t moder = gpio->MODER;
+        uint32_t pupdr = gpio->PUPDR;
+        uint32_t mask = 0;
         for (unsigned pin = 0; pin < 16; pin++)
             if (!(skip[port] & (1u << pin)))
                 mask |= 3u << (2 * pin);
-        gpio->MODER = moder & ~mask;                          /* inputs */
-        gpio->PUPDR = (pupdr & ~mask) | (0xAAAAAAAAu & mask); /* pull-down */
+        gpio->MODER = moder & ~mask;                           // inputs
+        gpio->PUPDR = (pupdr & ~mask) | (0xAAAAAAAAu & mask);  // pull-down
         delay_ms(2);
         uint32_t high = gpio->IDR;
         gpio->PUPDR = pupdr;
@@ -270,7 +273,7 @@ static void pin_survey(void)
     put("\r\n");
 }
 
-/* Prints every address that acknowledges; returns true if the sensor is among them. */
+// Prints every address that acknowledges; returns true if the sensor is among them.
 static bool i2c_scan(void)
 {
     bool found_sensor = false;
@@ -293,8 +296,8 @@ static bool i2c_scan(void)
     return found_sensor;
 }
 
-/* ------------------------------------------------------------- VL53L1X */
-/* Register sequence follows ST's VL53L1X Ultra Lite Driver (STSW-IMG009). */
+// ------------------------------------------------------------- VL53L1X
+// Register sequence follows ST's VL53L1X Ultra Lite Driver (STSW-IMG009).
 
 enum
 {
@@ -318,7 +321,7 @@ enum
     REG_MODEL_ID = 0x010F,
 };
 
-/* ST's default configuration for registers 0x2D..0x87. */
+// ST's default configuration for registers 0x2D..0x87.
 static const uint8_t DEFAULT_CONFIG[] = {
     0x00, 0x00, 0x00, 0x01, 0x02, 0x00, 0x02, 0x08, 0x00, 0x08, 0x10, 0x01, 0x01, 0x00, 0x00, 0x00,
     0x00, 0xff, 0x00, 0x0f, 0x00, 0x00, 0x00, 0x00, 0x00, 0x20, 0x0b, 0x00, 0x00, 0x02, 0x0a, 0x21,
@@ -345,7 +348,8 @@ static bool tof_read(uint16_t reg, uint8_t *data, uint32_t count)
 
 static bool tof_data_ready(bool *ready)
 {
-    uint8_t mux, status;
+    uint8_t mux;
+    uint8_t status;
     if (!tof_read(REG_GPIO_MUX, &mux, 1) || !tof_read(REG_GPIO_STATUS, &status, 1))
         return false;
     bool active_high = !(mux & 0x10);
@@ -368,14 +372,14 @@ static bool tof_wait_ready(uint32_t timeout_ms)
     return false;
 }
 
-/* Returns NULL on success, otherwise what failed. */
+// Returns NULL on success, otherwise what failed.
 static const char *tof_start(void)
 {
     uint8_t b[2] = {0};
 
     uint32_t start = now_ms;
     while (!(b[0] & 1))
-    { /* sensor firmware booted? */
+    {  // sensor firmware booted?
         if (!tof_read(REG_BOOT_STATE, b, 1))
             return "no answer at 0x29 while reading boot state";
         if (now_ms - start > 500)
@@ -404,7 +408,7 @@ static const char *tof_start(void)
     tof_write(REG_VHV_LOOP_BOUND, 0x09, 1);
     tof_write(0x000B, 0x00, 1);
 
-    /* Short-distance mode (up to about 1.3 m, best in room light), 50 ms budget. */
+    // Short-distance mode (up to about 1.3 m, best in room light), 50 ms budget.
     tof_write(REG_PHASECAL_TIMEOUT, 0x14, 1);
     tof_write(REG_VCSEL_A, 0x07, 1);
     tof_write(REG_VCSEL_B, 0x05, 1);
@@ -424,8 +428,8 @@ static const char *tof_start(void)
     return 0;
 }
 
-/* ST's public range-status numbering: 0 = valid, 1 = noisy, 2 = weak signal,
- * 4 = out of range, 7 = wrapped; 255 = anything else. */
+// ST's public range-status numbering: 0 = valid, 1 = noisy, 2 = weak signal,
+// 4 = out of range, 7 = wrapped; 255 = anything else.
 static uint8_t range_status(uint8_t raw)
 {
     static const uint8_t map[24] = {255, 255, 255, 5,   2,   4,   1,  7, 3,   0,   255, 255,
@@ -434,7 +438,7 @@ static uint8_t range_status(uint8_t raw)
     return raw < sizeof map ? map[raw] : 255;
 }
 
-/* ---------------------------------------------------------------- main */
+// ---------------------------------------------------------------- main
 
 int main(void)
 {
@@ -447,7 +451,7 @@ int main(void)
 
     for (;;)
     {
-        /* ---- bring the sensor up, retrying so wiring can be fixed live ---- */
+        // ---- bring the sensor up, retrying so wiring can be fixed live ----
         led(7, false);
         const char *problem = stuck;
         if (problem)
@@ -492,7 +496,7 @@ int main(void)
         put_uint(BUDGET_MS);
         put(" ms per reading\r\n");
 
-        /* ---- stream readings until the sensor stops answering ---- */
+        // ---- stream readings until the sensor stops answering ----
         for (;;)
         {
             uint8_t r[17];
@@ -503,9 +507,9 @@ int main(void)
                 break;
             }
             uint8_t status = range_status(r[0]);
-            uint32_t ambient = (((uint32_t)r[7] << 8) | r[8]) * 8;  /* 0x0090 */
-            uint32_t mm = ((uint32_t)r[13] << 8) | r[14];           /* 0x0096 */
-            uint32_t signal = (((uint32_t)r[15] << 8) | r[16]) * 8; /* 0x0098 */
+            uint32_t ambient = (((uint32_t)r[7] << 8) | r[8]) * 8;   // 0x0090
+            uint32_t mm = ((uint32_t)r[13] << 8) | r[14];            // 0x0096
+            uint32_t signal = (((uint32_t)r[15] << 8) | r[16]) * 8;  // 0x0098
 
             led(7, status == 0 && mm < NEAR_MM);
             put("D,");

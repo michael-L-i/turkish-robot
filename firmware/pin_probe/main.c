@@ -1,8 +1,7 @@
-/* Pin probe: lists Nucleo pins that something outside is driving, so a wire's
- * real MCU pin can be found. Each pin is read with its pull-up and with its
- * pull-down: reads high either way = driven high, low either way = driven low.
- * Skips the debug and console pins. Moves nothing. Console is the ST-Link COM port.
- */
+// Pin probe: lists Nucleo pins that something outside is driving, so a wire's
+// real MCU pin can be found. Each pin is read with its pull-up and with its
+// pull-down: reads high either way = driven high, low either way = driven low.
+// Skips the debug and console pins. Moves nothing. Console is the ST-Link COM port.
 #include <stdio.h>
 
 #include "board.h"
@@ -19,8 +18,8 @@ static const struct
 
 static bool skipped(char port, int pin)
 {
-    return (port == 'A' && (pin == 13 || pin == 14)) || /* debug (SWD) */
-           (port == 'G' && (pin == 7 || pin == 8)) ||   /* console */
+    return (port == 'A' && (pin == 13 || pin == 14)) ||  // debug (SWD)
+           (port == 'G' && (pin == 7 || pin == 8)) ||    // console
            (port == 'C' && (pin == 14 || pin == 15));
 }
 
@@ -35,14 +34,15 @@ static int level(GPIO_TypeDef *port, int pin, uint32_t pull)
     return HAL_GPIO_ReadPin(port, 1u << pin) == GPIO_PIN_SET;
 }
 
-/* Drive one pin low for a few milliseconds and see whether the other follows.
- * A servo adapter that echoes what it sends makes the other pin follow when the
- * driving pin's wire really reaches the adapter's receive pad. */
+// Drive one pin low for a few milliseconds and see whether the other follows.
+// A servo adapter that echoes what it sends makes the other pin follow when the
+// driving pin's wire really reaches the adapter's receive pad.
 static void echo_test(void)
 {
     static const struct
     {
-        int out, in;
+        int out;
+        int in;
         const char *name;
     } pairs[] = {
         {8, 9, "PD8 -> PD9"},

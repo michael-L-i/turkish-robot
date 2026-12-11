@@ -1,14 +1,13 @@
-/* Wave demo: unfold the arm, wave, fold it back and release it.
- *
- * IDLE     arm limp. Blue button starts.
- * UNFOLD   rest pose -> raised pose.
- * WAVE     wrist and pan swing WAVE_CYCLES times, then it folds.
- * FAULT    kill switch or a servo problem: the arm folded itself and went limp.
- *          Blue button clears (kill must be released).
- *
- * Holding the kill button (bench mode) or pressing blue during the wave folds
- * the arm. The arm always returns to its rest pose before its motors are released.
- */
+// Wave demo: unfold the arm, wave, fold it back and release it.
+//
+// IDLE     arm limp. Blue button starts.
+// UNFOLD   rest pose -> raised pose.
+// WAVE     wrist and pan swing WAVE_CYCLES times, then it folds.
+// FAULT    kill switch or a servo problem: the arm folded itself and went limp.
+//          Blue button clears (kill must be released).
+//
+// Holding the kill button (bench mode) or pressing blue during the wave folds
+// the arm. The arm always returns to its rest pose before its motors are released.
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -33,14 +32,24 @@ typedef enum
 
 static state_t state = IDLE;
 static limits_t limits;
-static ticks_t rest, raised, target, goal;
+static ticks_t rest;
+static ticks_t raised;
+static ticks_t target;
+static ticks_t goal;
 static slew_t slew;
 static uint32_t state_since;
-static bool guarded, faulted, arm_link;
+static bool guarded;
+static bool faulted;
+static bool arm_link;
 
 static int clamp(int value, int lo, int hi)
 {
-    return value < lo ? lo : value > hi ? hi : value;
+    if (value < lo)
+        return lo;
+    if (value > hi)
+        return hi;
+
+    return value;
 }
 
 static void enter(state_t next)
@@ -49,17 +58,21 @@ static void enter(state_t next)
     state_since = millis();
 }
 
-/* Rest and raised poses for the arm as it stands. Rest sits on the stops that
- * the raised pose moves away from; a joint the raised leaves alone stays put. */
+// Rest and raised poses for the arm as it stands. Rest sits on the stops that
+// the raised pose moves away from; a joint the raised leaves alone stays put.
 static void set_poses(const ticks_t *now)
 {
     static const int16_t from_rest[ARM_JOINTS] = RAISE_FROM_REST;
     for (int j = 0; j < ARM_JOINTS; j++)
     {
-        int lo = limits.min[j] + 10, hi = limits.max[j] - 10;
-        rest.t[j] = (int16_t)(from_rest[j] > 0   ? lo
-                              : from_rest[j] < 0 ? hi
-                                                 : clamp(now->t[j], lo, hi));
+        int lo = limits.min[j] + 10;
+        int hi = limits.max[j] - 10;
+        if (from_rest[j] > 0)
+            rest.t[j] = (int16_t)lo;
+        else if (from_rest[j] < 0)
+            rest.t[j] = (int16_t)hi;
+        else
+            rest.t[j] = (int16_t)clamp(now->t[j], lo, hi);
         raised.t[j] = (int16_t)clamp(rest.t[j] + from_rest[j], limits.min[j] + LIMIT_MARGIN_TICKS,
                                      limits.max[j] - LIMIT_MARGIN_TICKS);
     }
@@ -73,7 +86,7 @@ static bool folded(const ticks_t *now)
 
 static void release(void)
 {
-    HAL_Delay(600); /* let the arm settle on its rest stop */
+    HAL_Delay(600);  // let the arm settle on its rest stop
     for (int i = 0; i < 3; i++)
     {
         servo_torque(false);
@@ -85,7 +98,7 @@ static void release(void)
     enter(faulted ? FAULT : IDLE);
 }
 
-/* Fold from wherever the arm is. Below the raised pose it goes straight to rest. */
+// Fold from wherever the arm is. Below the raised pose it goes straight to rest.
 static void fold(void)
 {
     bool below_raised = state == UNFOLD || state == TO_REST;
@@ -106,7 +119,7 @@ static void power_on(const ticks_t *now)
 {
     slew_start(&slew, now);
     goal = *now;
-    servo_goal(&goal); /* goal = where it already is, before power comes on */
+    servo_goal(&goal);  // goal = where it already is, before power comes on
     HAL_Delay(20);
     servo_torque(true);
     led(LED_BLUE, true);
@@ -162,8 +175,8 @@ static void try_start(void)
     enter(UNFOLD);
 }
 
-/* If the Nucleo was reset while the arm was powered, the arm is still holding
- * a pose. Take over and fold it rather than leaving it stuck in the air. */
+// If the Nucleo was reset while the arm was powered, the arm is still holding
+// a pose. Take over and fold it rather than leaving it stuck in the air.
 static void recover_after_reset(void)
 {
     ticks_t now;
@@ -182,7 +195,7 @@ static void recover_after_reset(void)
     enter(folded(&now) ? TO_REST : TO_RAISED);
 }
 
-/* Runs every CONTROL_PERIOD_MS while the arm is powered. */
+// Runs every CONTROL_PERIOD_MS while the arm is powered.
 static void control_tick(void)
 {
     const float dt = CONTROL_PERIOD_MS / 1000.0f;
@@ -255,7 +268,9 @@ int main(void)
                          : "normally closed (open or broken wire = stop)");
     HAL_Delay(50);
     recover_after_reset();
-    uint32_t last_tick = 0, last_print = 0, last_link = 0;
+    uint32_t last_tick = 0;
+    uint32_t last_print = 0;
+    uint32_t last_link = 0;
 
     for (;;)
     {

@@ -1,15 +1,14 @@
-/* Retract test: hold the arm out, and pull it back when something comes close to
- * the wireless distance sensor (hand unit, received over ESP-NOW -> UART4).
- *
- * IDLE     arm limp; prints the distance and kill switch. Blue button starts.
- * UNFOLD   rest pose -> offer pose.
- * PLAY     the closer the reading, the further the arm pulls back; it returns
- *          after HOLD_S once the reading is far again. Blue button folds.
- * FAULT    kill switch, lost radio data, or a servo problem: the arm folded
- *          itself and went limp. Blue button clears (kill must be released).
- *
- * The arm always returns to its rest pose before its motors are released.
- */
+// Retract test: hold the arm out, and pull it back when something comes close to
+// the wireless distance sensor (hand unit, received over ESP-NOW -> UART4).
+//
+// IDLE     arm limp; prints the distance and kill switch. Blue button starts.
+// UNFOLD   rest pose -> offer pose.
+// PLAY     the closer the reading, the further the arm pulls back; it returns
+//          after HOLD_S once the reading is far again. Blue button folds.
+// FAULT    kill switch, lost radio data, or a servo problem: the arm folded
+//          itself and went limp. Blue button clears (kill must be released).
+//
+// The arm always returns to its rest pose before its motors are released.
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -33,15 +32,26 @@ typedef enum
 
 static state_t state = IDLE;
 static limits_t limits;
-static ticks_t rest, offer, target, goal;
+static ticks_t rest;
+static ticks_t offer;
+static ticks_t target;
+static ticks_t goal;
 static slew_t slew;
-static float retract; /* 0 = out at the offer pose, 1 = fully pulled back */
-static uint32_t state_since, last_close;
-static bool guarded, faulted, arm_link;
+static float retract;  // 0 = out at the offer pose, 1 = fully pulled back
+static uint32_t state_since;
+static uint32_t last_close;
+static bool guarded;
+static bool faulted;
+static bool arm_link;
 
 static int clamp(int value, int lo, int hi)
 {
-    return value < lo ? lo : value > hi ? hi : value;
+    if (value < lo)
+        return lo;
+    if (value > hi)
+        return hi;
+
+    return value;
 }
 
 static void enter(state_t next)
@@ -50,17 +60,21 @@ static void enter(state_t next)
     state_since = millis();
 }
 
-/* Rest and offer poses for the arm as it stands. Rest sits on the stops that
- * the offer pose moves away from; a joint the offer leaves alone stays put. */
+// Rest and offer poses for the arm as it stands. Rest sits on the stops that
+// the offer pose moves away from; a joint the offer leaves alone stays put.
 static void set_poses(const ticks_t *now)
 {
     static const int16_t from_rest[ARM_JOINTS] = OFFER_FROM_REST;
     for (int j = 0; j < ARM_JOINTS; j++)
     {
-        int lo = limits.min[j] + 10, hi = limits.max[j] - 10;
-        rest.t[j] = (int16_t)(from_rest[j] > 0   ? lo
-                              : from_rest[j] < 0 ? hi
-                                                 : clamp(now->t[j], lo, hi));
+        int lo = limits.min[j] + 10;
+        int hi = limits.max[j] - 10;
+        if (from_rest[j] > 0)
+            rest.t[j] = (int16_t)lo;
+        else if (from_rest[j] < 0)
+            rest.t[j] = (int16_t)hi;
+        else
+            rest.t[j] = (int16_t)clamp(now->t[j], lo, hi);
         offer.t[j] = (int16_t)clamp(rest.t[j] + from_rest[j], limits.min[j] + LIMIT_MARGIN_TICKS,
                                     limits.max[j] - LIMIT_MARGIN_TICKS);
     }
@@ -74,7 +88,7 @@ static bool folded(const ticks_t *now)
 
 static void release(void)
 {
-    HAL_Delay(600); /* let the arm settle on its rest stop */
+    HAL_Delay(600);  // let the arm settle on its rest stop
     for (int i = 0; i < 3; i++)
     {
         servo_torque(false);
@@ -86,7 +100,7 @@ static void release(void)
     enter(faulted ? FAULT : IDLE);
 }
 
-/* Fold from wherever the arm is. Below the offer pose it goes straight to rest. */
+// Fold from wherever the arm is. Below the offer pose it goes straight to rest.
 static void fold(void)
 {
     bool below_offer = state == UNFOLD || state == TO_REST;
@@ -107,7 +121,7 @@ static void power_on(const ticks_t *now)
 {
     slew_start(&slew, now);
     goal = *now;
-    servo_goal(&goal); /* goal = where it already is, before power comes on */
+    servo_goal(&goal);  // goal = where it already is, before power comes on
     HAL_Delay(20);
     servo_torque(true);
     led(LED_BLUE, true);
@@ -116,7 +130,7 @@ static void power_on(const ticks_t *now)
     faulted = false;
 }
 
-/* 0 at or beyond FAR_MM, 1 at or inside NEAR_MM, linear between. */
+// 0 at or beyond FAR_MM, 1 at or inside NEAR_MM, linear between.
 static float closeness(uint16_t mm)
 {
     if (mm >= FAR_MM)
@@ -185,8 +199,8 @@ static void try_start(void)
     enter(UNFOLD);
 }
 
-/* If the Nucleo was reset while the arm was powered, the arm is still holding
- * a pose. Take over and fold it rather than leaving it stuck in the air. */
+// If the Nucleo was reset while the arm was powered, the arm is still holding
+// a pose. Take over and fold it rather than leaving it stuck in the air.
 static void recover_after_reset(void)
 {
     ticks_t now;
@@ -205,7 +219,7 @@ static void recover_after_reset(void)
     enter(folded(&now) ? TO_REST : TO_OFFER);
 }
 
-/* Runs every CONTROL_PERIOD_MS while the arm is powered. */
+// Runs every CONTROL_PERIOD_MS while the arm is powered.
 static void control_tick(void)
 {
     const float dt = CONTROL_PERIOD_MS / 1000.0f;
@@ -217,7 +231,7 @@ static void control_tick(void)
         if (want > 0.05f)
             last_close = millis();
         if (want >= retract)
-            retract = want; /* pull back at once */
+            retract = want;  // pull back at once
         else if (millis() - last_close > (uint32_t)(HOLD_S * 1000))
             retract = retract - RETURN_PER_S * dt < want ? want : retract - RETURN_PER_S * dt;
         led(LED_GREEN, retract > 0.05f);
@@ -288,7 +302,9 @@ int main(void)
                          : "normally closed (open or broken wire = stop)");
     HAL_Delay(50);
     recover_after_reset();
-    uint32_t last_tick = 0, last_print = 0, last_link = 0;
+    uint32_t last_tick = 0;
+    uint32_t last_print = 0;
+    uint32_t last_link = 0;
 
     for (;;)
     {

@@ -1,13 +1,12 @@
-/* Tap test: find the middle of a hand held over the sensor and touch it.
- *
- * IDLE   arm limp. Prints what the sensor and the arm report, so both can be
- *        checked before anything moves. Press the blue button to start.
- * READY  arm unfolded and tucked back, watching the sensor. When a hand holds
- *        still it reaches out, taps it, and comes back. Button folds the arm.
- * FAULT  something went wrong; the arm folded itself and went limp. Button clears.
- *
- * The arm always folds back to its rest pose before its motors are released.
- */
+// Tap test: find the middle of a hand held over the sensor and touch it.
+//
+// IDLE   arm limp. Prints what the sensor and the arm report, so both can be
+//        checked before anything moves. Press the blue button to start.
+// READY  arm unfolded and tucked back, watching the sensor. When a hand holds
+//        still it reaches out, taps it, and comes back. Button folds the arm.
+// FAULT  something went wrong; the arm folded itself and went limp. Button clears.
+//
+// The arm always folds back to its rest pose before its motors are released.
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -36,16 +35,26 @@ enum
     AT_READY,
     AT_TAP,
     POSES
-}; /* how far unfolded, in order */
+};  // how far unfolded, in order
 
 static state_t state = IDLE, after_plan;
 static limits_t limits;
-static ticks_t poses[POSES], goal, move_from;
-static int plan[POSES], plan_length, plan_at, level; /* level = furthest pose of the current move */
-static uint32_t move_start, move_ms, hold_start, cooldown_until;
-static bool guarded, fold_requested;
+static ticks_t poses[POSES];
+static ticks_t goal;
+static ticks_t move_from;
+// level = furthest pose of the current move
+static int plan[POSES];
+static int plan_length;
+static int plan_at;
+static int level;
+static uint32_t move_start;
+static uint32_t move_ms;
+static uint32_t hold_start;
+static uint32_t cooldown_until;
+static bool guarded;
+static bool fold_requested;
 
-/* ---------------------------------------------------------------- sensor */
+// ---------------------------------------------------------------- sensor
 
 static zone_t zones[ZONES];
 static bool frame_ready;
@@ -85,7 +94,7 @@ static void print_frame(bool found, vec3_t hand, int covered)
         printf("   no hand\n");
 }
 
-/* ------------------------------------------------------------------- arm */
+// ------------------------------------------------------------------- arm
 
 static bool read_arm(ticks_t *now)
 {
@@ -122,7 +131,7 @@ static void begin_move(void)
         if (delta > furthest)
             furthest = delta;
     }
-    /* Cosine ease peaks at pi/2 times the average speed. */
+    // Cosine ease peaks at pi/2 times the average speed.
     move_ms = (uint32_t)furthest * 1571u / SPEED_TICKS_PER_S;
     if (move_ms < MIN_MOVE_MS)
         move_ms = MIN_MOVE_MS;
@@ -148,10 +157,11 @@ static void start_plan(const int *steps, int count, state_t then)
         finish_plan();
 }
 
-/* Fold back through each pose in turn, from wherever the arm is now. */
+// Fold back through each pose in turn, from wherever the arm is now.
 static void fold(state_t then)
 {
-    int steps[POSES], count = 0;
+    int steps[POSES];
+    int count = 0;
     for (int pose = level - 1; pose >= AT_REST; pose--)
         steps[count++] = pose;
     start_plan(steps, count, then);
@@ -179,7 +189,7 @@ static void finish_plan(void)
         hold_start = millis();
     }
     else
-    { /* IDLE or FAULT: let the arm settle on its rest stop, then go limp */
+    {  // IDLE or FAULT: let the arm settle on its rest stop, then go limp
         HAL_Delay(600);
         for (int i = 0; i < 3; i++)
         {
@@ -192,7 +202,7 @@ static void finish_plan(void)
     }
 }
 
-/* Runs every CONTROL_PERIOD_MS while the arm is powered. */
+// Runs every CONTROL_PERIOD_MS while the arm is powered.
 static void control_tick(void)
 {
     if (state == MOVING)
@@ -231,7 +241,12 @@ static void control_tick(void)
 
 static int clamp(int value, int lo, int hi)
 {
-    return value < lo ? lo : value > hi ? hi : value;
+    if (value < lo)
+        return lo;
+    if (value > hi)
+        return hi;
+
+    return value;
 }
 
 static void try_arm(void)
@@ -276,7 +291,7 @@ static void try_arm(void)
     }
     printf("starting: unfolding. Keep clear of the arm.\n");
     goal = poses[AT_REST];
-    servo_goal(&goal); /* goal = where it already is, before power comes on */
+    servo_goal(&goal);  // goal = where it already is, before power comes on
     HAL_Delay(20);
     servo_torque(true);
     led(LED_BLUE, true);
@@ -287,7 +302,7 @@ static void try_arm(void)
     start_plan((int[]){AT_RAISED, AT_READY}, 2, READY);
 }
 
-/* A hand must hold still for a few frames before the arm goes for it. */
+// A hand must hold still for a few frames before the arm goes for it.
 static void consider(bool found, vec3_t hand)
 {
     static vec3_t anchor;
@@ -333,7 +348,8 @@ int main(void)
         centers[k] = zone_center_spad(k);
     scan_setup(centers, ZONES, ZONE_SIZE_SPADS, TOF_BUDGET_MS, TOF_PERIOD_MS);
     printf("\nturkish-robot tap test. Blue button: start / fold. Arm stays limp until then.\n");
-    uint32_t last_tick = 0, last_status = 0;
+    uint32_t last_tick = 0;
+    uint32_t last_status = 0;
 
     for (;;)
     {
@@ -394,7 +410,7 @@ int main(void)
             break;
         case MOVING:
             if (pressed)
-                fold_requested = true; /* finish this move, then fold */
+                fold_requested = true;  // finish this move, then fold
             break;
         }
 

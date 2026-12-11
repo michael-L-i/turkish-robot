@@ -1,6 +1,5 @@
-/* Link test: prints what the ESP32 receiver sends and the kill-switch state.
- * Moves nothing. Console is the ST-Link virtual COM port at 115200.
- */
+// Link test: prints what the ESP32 receiver sends and the kill-switch state.
+// Moves nothing. Console is the ST-Link virtual COM port at 115200.
 #include <stdio.h>
 
 #include "board.h"

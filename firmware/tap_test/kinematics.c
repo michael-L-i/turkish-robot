@@ -5,17 +5,17 @@
 
 #include "config.h"
 
-/* Planar constants derived from so101_new_calib.urdf (see tools/urdf_fk.py).
- * Shoulder lift, elbow and wrist flex share one vertical plane that turns with
- * the pan joint; the fingertip (gripper_frame_link) lies in that plane.
- * (r, z) = horizontal distance from the pan axis, height above the table. */
+// Planar constants derived from so101_new_calib.urdf (see tools/urdf_fk.py).
+// Shoulder lift, elbow and wrist flex share one vertical plane that turns with
+// the pan joint; the fingertip (gripper_frame_link) lies in that plane.
+// (r, z) = horizontal distance from the pan axis, height above the table.
 #define SHOULDER_R 0.030399f
 #define SHOULDER_Z 0.116600f
-#define L1         0.116000f /* shoulder lift -> elbow */
-#define L2         0.135000f /* elbow -> wrist flex */
-#define L3         0.159423f /* wrist flex -> fingertip */
-/* Elevation of each link above horizontal when all joints are zero. A positive
- * joint angle rotates everything after it downward. Positive pan turns right. */
+#define L1         0.116000f  // shoulder lift -> elbow
+#define L2         0.135000f  // elbow -> wrist flex
+#define L3         0.159423f  // wrist flex -> fingertip
+// Elevation of each link above horizontal when all joints are zero. A positive
+// joint angle rotates everything after it downward. Positive pan turns right.
 #define A1         1.327013f
 #define A2         0.038528f
 #define A3         (-0.049576f)
@@ -64,7 +64,8 @@ void arm_fk(const joints_t *joints, vec3_t *elbow, vec3_t *wrist, vec3_t *tip)
     float a1 = A1 - q[LIFT];
     float a2 = A2 - q[LIFT] - q[ELBOW];
     float a3 = A3 - q[LIFT] - q[ELBOW] - q[WRIST];
-    float r = SHOULDER_R + L1 * cosf(a1), z = SHOULDER_Z + L1 * sinf(a1);
+    float r = SHOULDER_R + L1 * cosf(a1);
+    float z = SHOULDER_Z + L1 * sinf(a1);
     if (elbow)
         *elbow = in_plane(r, z, q[PAN]);
     r += L2 * cosf(a2);
@@ -80,13 +81,13 @@ void arm_fk(const joints_t *joints, vec3_t *elbow, vec3_t *wrist, vec3_t *tip)
 bool arm_ik(vec3_t tip, float pitch, joints_t *out)
 {
     float r = hypotf(tip.x, tip.y);
-    /* Wrist position, measured from the shoulder-lift axis. */
+    // Wrist position, measured from the shoulder-lift axis.
     float dr = r - L3 * cosf(pitch) - SHOULDER_R;
     float dz = tip.z - L3 * sinf(pitch) - SHOULDER_Z;
     float d = hypotf(dr, dz);
     if (d > L1 + L2 - 1e-4f || d < fabsf(L1 - L2) + 1e-4f)
         return false;
-    /* Elbow-up solution: the upper arm sits above the shoulder-to-wrist line. */
+    // Elbow-up solution: the upper arm sits above the shoulder-to-wrist line.
     float a1 = atan2f(dz, dr) + acosf((L1 * L1 + d * d - L2 * L2) / (2.0f * L1 * d));
     float a2 = atan2f(dz - L1 * sinf(a1), dr - L1 * cosf(a1));
     out->q[PAN] = -atan2f(tip.y, tip.x);

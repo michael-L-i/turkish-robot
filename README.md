@@ -128,8 +128,8 @@ Earlier stages, kept because the final program grew out of them:
 ## Code style
 
 The firmware follows the lab code: C with the STM32 HAL, four-space indents,
-braces on their own line and one statement per line. `.clang-format` holds the
-rules:
+braces on their own line, `//` comments, and one statement and one variable
+declaration per line. `.clang-format` holds the layout rules:
 
 ```sh
 uvx clang-format -i firmware/common/*.c firmware/common/*.h

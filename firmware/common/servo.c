@@ -14,10 +14,11 @@ enum
 };
 static const uint8_t IDS[ARM_JOINTS] = {1, 2, 3, 4};
 
-/* Send one request and wait for its reply. */
+// Send one request and wait for its reply.
 static bool transact(const uint8_t *request, size_t n, uint8_t id, uint8_t nparams, uint8_t *params)
 {
-    uint8_t received[64], error;
+    uint8_t received[64];
+    uint8_t error;
     for (int attempt = 0; attempt < ATTEMPTS; attempt++)
     {
         servo_uart_clear();
@@ -40,7 +41,8 @@ bool servo_ping(int joint)
 
 bool servo_read(int joint, uint8_t address, uint8_t width, uint16_t *value)
 {
-    uint8_t request[FT_MAX_PACKET], params[2] = {0, 0};
+    uint8_t request[FT_MAX_PACKET];
+    uint8_t params[2] = {0, 0};
     if (!transact(request, ft_read(request, IDS[joint], address, width), IDS[joint], width, params))
         return false;
     *value = (uint16_t)(params[0] | params[1] << 8);
@@ -51,7 +53,9 @@ bool servo_read_arm(limits_t *limits, ticks_t *now, int *silent)
 {
     for (int j = 0; j < ARM_JOINTS; j++)
     {
-        uint16_t lo, hi, position;
+        uint16_t lo;
+        uint16_t hi;
+        uint16_t position;
         *silent = j;
         if (!servo_read(j, FT_MIN_ANGLE, 2, &lo) || !servo_read(j, FT_MAX_ANGLE, 2, &hi) ||
             !servo_read(j, FT_PRESENT_POSITION, 2, &position))
@@ -66,7 +70,7 @@ bool servo_read_arm(limits_t *limits, ticks_t *now, int *silent)
 static int peak_lag;
 static uint8_t temperature_c[ARM_JOINTS];
 static uint16_t position[ARM_JOINTS];
-static uint8_t moved[ARM_JOINTS]; /* how far each joint travelled between its last two readings */
+static uint8_t moved[ARM_JOINTS];  // how far each joint travelled between its last two readings
 
 int servo_motion(void)
 {
@@ -94,7 +98,7 @@ const char *servo_health(const ticks_t *goal, int max_lag_ticks, int max_tempera
     static uint32_t count;
     static int silent;
     uint16_t value;
-    /* One joint's position per call, one temperature every fifth call. */
+    // One joint's position per call, one temperature every fifth call.
     *joint = (int)(count % ARM_JOINTS);
     if (servo_read(*joint, FT_PRESENT_POSITION, 2, &value))
     {
@@ -118,9 +122,9 @@ const char *servo_health(const ticks_t *goal, int max_lag_ticks, int max_tempera
         *joint = (int)(count / 5 % ARM_JOINTS);
         if (servo_read(*joint, FT_PRESENT_TEMPERATURE, 1, &value))
         {
-            /* The reading can jump several degrees for one sample while the motor
-             * works hard and then fall straight back, which a servo cannot really
-             * do. A joint is too hot when two readings in a row (0.4 s apart) say so. */
+            // The reading can jump several degrees for one sample while the motor
+            // works hard and then fall straight back, which a servo cannot really
+            // do. A joint is too hot when two readings in a row (0.4 s apart) say so.
             static uint8_t hot_readings[ARM_JOINTS];
             temperature_c[*joint] = (uint8_t)value;
             hot_readings[*joint] = value >= max_temperature_c ? hot_readings[*joint] + 1 : 0;
@@ -135,11 +139,12 @@ const char *servo_health(const ticks_t *goal, int max_lag_ticks, int max_tempera
     return NULL;
 }
 
-/* Ping servo 1 and report what comes back: 2 = a reply, 1 = only our own
- * bytes echoed, 0 = silence, -1 = unrecognised bytes. */
+// Ping servo 1 and report what comes back: 2 = a reply, 1 = only our own
+// bytes echoed, 0 = silence, -1 = unrecognised bytes.
 static int probe(void)
 {
-    uint8_t request[FT_MAX_PACKET], received[64];
+    uint8_t request[FT_MAX_PACKET];
+    uint8_t received[64];
     size_t n = ft_ping(request, IDS[0]);
     servo_uart_clear();
     servo_uart_send(request, n);

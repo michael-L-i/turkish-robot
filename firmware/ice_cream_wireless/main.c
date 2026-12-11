@@ -1,16 +1,15 @@
-/* Turkish ice cream with the wireless hand sensor: hold the cone out, and whip
- * it away from any hand that reaches for it.
- *
- * IDLE     arm limp; prints the distance, kill switch and arm link. Blue button
- *          (or g on the console) starts.
- * UNFOLD   rest pose -> home place.
- * PLAY     the game: see tease.h. Blue button (or f) folds. b fakes a reaching
- *          hand and k a press of the stop button, for testing.
- * FAULT    kill switch, a radio that stays quiet, or a servo problem: the arm
- *          folded itself and went limp. Blue button (or c) clears.
- *
- * The arm always returns to its rest pose before its motors are released.
- */
+// Turkish ice cream with the wireless hand sensor: hold the cone out, and whip
+// it away from any hand that reaches for it.
+//
+// IDLE     arm limp; prints the distance, kill switch and arm link. Blue button
+//          (or g on the console) starts.
+// UNFOLD   rest pose -> home place.
+// PLAY     the game: see tease.h. Blue button (or f) folds. b fakes a reaching
+//          hand and k a press of the stop button, for testing.
+// FAULT    kill switch, a radio that stays quiet, or a servo problem: the arm
+//          folded itself and went limp. Blue button (or c) clears.
+//
+// The arm always returns to its rest pose before its motors are released.
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -36,21 +35,43 @@ typedef enum
 
 static state_t state = IDLE;
 static limits_t limits;
-static ticks_t rest, reach, home, held, target, goal;
+static ticks_t rest;
+static ticks_t reach;
+static ticks_t home;
+static ticks_t held;
+static ticks_t target;
+static ticks_t goal;
 static slew_t slew;
 static tease_t tease;
-static uint32_t state_since, told_dodges;
-static bool guarded, faulted, arm_link, at_target, told_blind, told_sulk, tired, timer_ok;
-static float recent_speed; /* the fastest the arm has been told to go in the last moment, ticks/s */
-static int peak_lag, warm_checks, ticks_at_target;
-static int volts_rest, volts_low,
-    ease_ticks; /* supply voltage in 0.1 V: unloaded, and the lowest lately */
+static uint32_t state_since;
+static uint32_t told_dodges;
+static bool guarded;
+static bool faulted;
+static bool arm_link;
+static bool at_target;
+static bool told_blind;
+static bool told_sulk;
+static bool tired;
+static bool timer_ok;
+static float recent_speed;  // the fastest the arm has been told to go in the last moment, ticks/s
+static int peak_lag;
+static int warm_checks;
+static int ticks_at_target;
+// supply voltage in 0.1 V: unloaded, and the lowest lately
+static int volts_rest;
+static int volts_low;
+static int ease_ticks;
 static uint16_t idle_temperature[ARM_JOINTS];
 static int idle_volts;
 
 static int clamp(int value, int lo, int hi)
 {
-    return value < lo ? lo : value > hi ? hi : value;
+    if (value < lo)
+        return lo;
+    if (value > hi)
+        return hi;
+
+    return value;
 }
 
 static void enter(state_t next)
@@ -59,18 +80,22 @@ static void enter(state_t next)
     state_since = millis();
 }
 
-/* The poses for the arm as it stands. Rest sits on the stops that the reach
- * pose moves away from; a joint the reach leaves alone (the pan) stays put, so
- * the game plays around whichever way the arm is facing. */
+// The poses for the arm as it stands. Rest sits on the stops that the reach
+// pose moves away from; a joint the reach leaves alone (the pan) stays put, so
+// the game plays around whichever way the arm is facing.
 static void set_poses(const ticks_t *now)
 {
     static const int16_t from_rest[ARM_JOINTS] = REACH_FROM_REST;
     for (int j = 0; j < ARM_JOINTS; j++)
     {
-        int lo = limits.min[j] + 10, hi = limits.max[j] - 10;
-        rest.t[j] = (int16_t)(from_rest[j] > 0   ? lo
-                              : from_rest[j] < 0 ? hi
-                                                 : clamp(now->t[j], lo, hi));
+        int lo = limits.min[j] + 10;
+        int hi = limits.max[j] - 10;
+        if (from_rest[j] > 0)
+            rest.t[j] = (int16_t)lo;
+        else if (from_rest[j] < 0)
+            rest.t[j] = (int16_t)hi;
+        else
+            rest.t[j] = (int16_t)clamp(now->t[j], lo, hi);
         reach.t[j] = (int16_t)(rest.t[j] + from_rest[j]);
     }
     place_t place = tease_home();
@@ -85,7 +110,7 @@ static bool folded(const ticks_t *now)
 
 static void release(void)
 {
-    HAL_Delay(600); /* let the arm settle on its rest stop */
+    HAL_Delay(600);  // let the arm settle on its rest stop
     for (int i = 0; i < 3; i++)
     {
         servo_torque(false);
@@ -98,8 +123,8 @@ static void release(void)
     enter(faulted ? FAULT : IDLE);
 }
 
-/* Fold from wherever the arm is: by way of the home place, unless it is already
- * between there and rest. */
+// Fold from wherever the arm is: by way of the home place, unless it is already
+// between there and rest.
 static void fold(void)
 {
     bool below_home = state == UNFOLD || state == TO_REST;
@@ -120,7 +145,7 @@ static void power_on(const ticks_t *now)
 {
     slew_start(&slew, now);
     goal = *now;
-    servo_goal(&goal); /* goal = where it already is, before power comes on */
+    servo_goal(&goal);  // goal = where it already is, before power comes on
     HAL_Delay(20);
     servo_torque(true);
     led(LED_BLUE, true);
@@ -130,10 +155,12 @@ static void power_on(const ticks_t *now)
     at_target = false;
     tired = false;
     recent_speed = 0;
-    peak_lag = warm_checks = ease_ticks = 0;
+    peak_lag = 0;
+    warm_checks = 0;
+    ease_ticks = 0;
 }
 
-/* The arm's supply voltage as servo 1 sees it, in 0.1 V; 0 if it does not answer. */
+// The arm's supply voltage as servo 1 sees it, in 0.1 V; 0 if it does not answer.
 static int supply_volts(void)
 {
     uint16_t tenths = 0;
@@ -181,7 +208,8 @@ static void try_start(void)
         return;
     }
     kill_clear();
-    volts_rest = volts_low = supply_volts();
+    volts_rest = supply_volts();
+    volts_low = volts_rest;
     printf("starting: unfolding. Keep clear of the arm. Supply %d.%d V\n", volts_rest / 10,
            volts_rest % 10);
     power_on(&now);
@@ -189,8 +217,8 @@ static void try_start(void)
     enter(UNFOLD);
 }
 
-/* If the Nucleo was reset while the arm was powered, the arm is still holding
- * a pose. Take over and fold it rather than leaving it stuck in the air. */
+// If the Nucleo was reset while the arm was powered, the arm is still holding
+// a pose. Take over and fold it rather than leaving it stuck in the air.
 static void recover_after_reset(void)
 {
     ticks_t now;
@@ -209,14 +237,14 @@ static void recover_after_reset(void)
     enter(folded(&now) ? TO_REST : TO_HOME);
 }
 
-/* The newest reading, for the game. Not live once the radio has been quiet too long. */
+// The newest reading, for the game. Not live once the radio has been quiet too long.
 static sight_t look(void)
 {
     sight_t sight = {0};
     uint16_t mm;
     uint32_t age;
     sight.count =
-        wireless_lines(); /* read first: a line arriving now is then seen next time, never missed */
+        wireless_lines();  // read first: a line arriving now is then seen next time, never missed
     if (wireless_distance(&mm, &age) && age <= DATA_TIMEOUT_MS)
     {
         sight.live = true;
@@ -226,7 +254,7 @@ static sight_t look(void)
     return sight;
 }
 
-/* Say what just changed in the game. */
+// Say what just changed in the game.
 static void report(bool live)
 {
     if (tease.dodges != told_dodges)
@@ -245,9 +273,9 @@ static void report(bool live)
     told_sulk = tease.phase == TEASE_SULK;
 }
 
-/* A joint is too far behind its target for the speed it is going: a hand has
- * caught the cone, or something is in the way. Stop pulling: hold the arm
- * where it actually is. */
+// A joint is too far behind its target for the speed it is going: a hand has
+// caught the cone, or something is in the way. Stop pulling: hold the arm
+// where it actually is.
 static void concede(int lag, int allowed)
 {
     for (int j = 0; j < ARM_JOINTS; j++)
@@ -267,15 +295,16 @@ static void concede(int lag, int allowed)
            (unsigned long)tease.catches, lag, allowed);
 }
 
-/* Runs on every beat of the timer interrupt (CONTROL_PERIOD_MS) while the arm is powered. */
+// Runs on every beat of the timer interrupt (CONTROL_PERIOD_MS) while the arm is powered.
 static void control_tick(void)
 {
     const float dt = CONTROL_PERIOD_MS / 1000.0f;
-    float speed = MOVE_SPEED, acceleration = ACCELERATION;
+    float speed = MOVE_SPEED;
+    float acceleration = ACCELERATION;
     if (state == PLAY)
     {
-        /* The target arriving is not the arm arriving: the joints trail it, and
-         * the sensor's view keeps moving until they stop. A wag need not wait. */
+        // The target arriving is not the arm arriving: the joints trail it, and
+        // the sensor's view keeps moving until they stop. A wag need not wait.
         bool stopped = servo_motion() <= STILL_TICKS ||
                        ticks_at_target * CONTROL_PERIOD_MS >= STILL_TIMEOUT_MS;
         sight_t sight = look();
@@ -292,7 +321,7 @@ static void control_tick(void)
     at_target = slew_step(&slew, &target, speed, acceleration, dt, &goal);
     ticks_at_target = at_target ? ticks_at_target + 1 : 0;
     servo_goal(&goal);
-    /* What it was doing a moment ago still shows in how far the joints trail. */
+    // What it was doing a moment ago still shows in how far the joints trail.
     recent_speed = fmaxf(slew.speed, recent_speed - FLEE_SPEED * dt / 0.5f);
 
     switch (state)
@@ -301,7 +330,8 @@ static void control_tick(void)
         if (!at_target)
             break;
         tease_reset(&tease, millis() ^ (wireless_lines() << 12));
-        told_blind = told_sulk = false;
+        told_blind = false;
+        told_sulk = false;
         told_dodges = 0;
         printf("open for business: come and get it\n");
         enter(PLAY);
@@ -333,8 +363,8 @@ static void control_tick(void)
         fault(problem);
         return;
     }
-    /* Hard moves pull the supply down. If it sags a long way it is close to
-     * cutting out, which drops the arm: ease off before it does. */
+    // Hard moves pull the supply down. If it sags a long way it is close to
+    // cutting out, which drops the arm: ease off before it does.
     int volts = state == PLAY ? supply_volts() : 0;
     if (volts && volts < volts_low)
         volts_low = volts;
@@ -347,7 +377,8 @@ static void control_tick(void)
                    volts / 10, volts % 10, volts_rest / 10, volts_rest % 10);
         ease_ticks = (int)(EASE_S * 1000 / CONTROL_PERIOD_MS);
     }
-    int lag = servo_peak_lag(), allowed = HELD_LAG_TICKS + (int)(HELD_LAG_S * recent_speed);
+    int lag = servo_peak_lag();
+    int allowed = HELD_LAG_TICKS + (int)(HELD_LAG_S * recent_speed);
     if (lag > peak_lag)
         peak_lag = lag;
     if (!guarded || lag <= allowed)
@@ -356,7 +387,7 @@ static void control_tick(void)
     {
         fault("joint fell behind its target");
         return;
-    } /* unfolding: nobody should be near */
+    }  // unfolding: nobody should be near
     concede(lag, allowed);
     if (tease.held >= CATCH_LIMIT)
         fault("held, or stuck against something, for too long");
@@ -388,8 +419,12 @@ static void print_play(void)
     for (int j = 0; j < ARM_JOINTS; j++)
         if (servo_temperature(j) > hottest)
             hottest = servo_temperature(j);
-    /* One reading can jump for a moment (see servo.c): believe two looks in a row. */
-    warm_checks = hottest >= (tired ? TIRED_C - 5 : TIRED_C) ? warm_checks + 1 : 0;
+    // One reading can jump for a moment (see servo.c): believe two looks in a row.
+    int warm_c = tired ? TIRED_C - 5 : TIRED_C;
+    if (hottest >= warm_c)
+        warm_checks++;
+    else
+        warm_checks = 0;
     if (!tired && warm_checks >= 2)
     {
         tired = true;
@@ -412,8 +447,8 @@ static void print_play(void)
     volts_low = volts_rest;
 }
 
-/* Nothing in this game uses the Nucleo's own I2C bus (the hand's sensor is on
- * the QT Py's), but say what is on it. */
+// Nothing in this game uses the Nucleo's own I2C bus (the hand's sensor is on
+// the QT Py's), but say what is on it.
 static void print_i2c(void)
 {
     int found = 0;
@@ -436,8 +471,8 @@ int main(void)
     printf("kill switch mode: %s\n",
            KILL_BENCH_NO ? "BENCH (normally-open button, hold = stop; not fail-safe)"
                          : "normally closed (open or broken wire = stop)");
-    /* The control loop runs off a hardware timer interrupt. Check it against the
-     * millisecond clock before trusting it with the arm. */
+    // The control loop runs off a hardware timer interrupt. Check it against the
+    // millisecond clock before trusting it with the arm.
     ticker_start(CONTROL_PERIOD_MS);
     HAL_Delay(200);
     uint32_t beats = ticker_count();
@@ -449,13 +484,14 @@ int main(void)
     print_i2c();
     if (timer_ok)
         recover_after_reset();
-    uint32_t last_print = 0, last_link = 0;
+    uint32_t last_print = 0;
+    uint32_t last_link = 0;
 
     for (;;)
     {
         bool pressed = button_pressed();
         bool beat =
-            ticker_due(); /* taken every time round, so a stale one never starts a move late */
+            ticker_due();  // taken every time round, so a stale one never starts a move late
         int key = console_read();
         switch (state)
         {
@@ -498,7 +534,7 @@ int main(void)
         case PLAY:
             if (key == 'k' && !kill_test())
                 printf("k only fakes the bench button; open the real switch to test it\n");
-            /* The game rides out a short radio gap with the cone held out of reach. */
+            // The game rides out a short radio gap with the cone held out of reach.
             if (kill_active() || kill_latched())
                 fault("kill switch");
             else if (wireless_stale(LINK_LOST_MS))

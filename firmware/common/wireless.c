@@ -4,9 +4,9 @@
 #include "stm32l4xx_hal.h"
 
 #define LINE_MAX   16
-/* The motors put spikes on the switch wire, each over in a microsecond or so. A
- * switch, even one that bounces, ends up held for milliseconds. So the pin has
- * to read active this many times in a row, about 40 us, to count. */
+// The motors put spikes on the switch wire, each over in a microsecond or so. A
+// switch, even one that bounces, ends up held for milliseconds. So the pin has
+// to read active this many times in a row, about 40 us, to count.
 #define KILL_LOOKS 400
 
 static UART_HandleTypeDef link;
@@ -15,9 +15,12 @@ static uint8_t line_length;
 static bool overlong;
 
 static volatile uint16_t last_mm;
-static volatile uint32_t last_ms, good_lines, bad_lines;
+static volatile uint32_t last_ms;
+static volatile uint32_t good_lines;
+static volatile uint32_t bad_lines;
 static volatile uint32_t spikes;
-static volatile bool have_reading, kill_seen;
+static volatile bool have_reading;
+static volatile bool kill_seen;
 
 bool wireless_parse_line(const char *text, uint16_t *mm)
 {
@@ -77,7 +80,7 @@ void USART2_IRQHandler(void)
     }
 }
 
-/* The switch reads active, and goes on doing so. */
+// The switch reads active, and goes on doing so.
 static bool held(void)
 {
     for (int look = 0; look < KILL_LOOKS; look++)
@@ -89,8 +92,8 @@ static bool held(void)
     return true;
 }
 
-/* An edge that comes while this is looking sets the interrupt off again, so the
- * edge that begins a real press is always followed by a full look. */
+// An edge that comes while this is looking sets the interrupt off again, so the
+// edge that begins a real press is always followed by a full look.
 void EXTI15_10_IRQHandler(void)
 {
     if (__HAL_GPIO_EXTI_GET_IT(GPIO_PIN_12))
@@ -107,7 +110,7 @@ void wireless_init(void)
 {
     GPIO_InitTypeDef gpio = {0};
 
-    /* USART2 receive on PA3 (Arduino header A0). */
+    // USART2 receive on PA3 (Arduino header A0).
     __HAL_RCC_GPIOA_CLK_ENABLE();
     __HAL_RCC_USART2_CLK_ENABLE();
     gpio.Pin = GPIO_PIN_3;
@@ -127,7 +130,7 @@ void wireless_init(void)
     HAL_NVIC_EnableIRQ(USART2_IRQn);
     SET_BIT(USART2->CR1, USART_CR1_RXNEIE_RXFNEIE);
 
-    /* Kill switch on PF12: pulled up, interrupt on the edge that means stop. Highest priority. */
+    // Kill switch on PF12: pulled up, interrupt on the edge that means stop. Highest priority.
     __HAL_RCC_GPIOF_CLK_ENABLE();
     gpio.Pin = GPIO_PIN_12;
     gpio.Mode = KILL_BENCH_NO ? GPIO_MODE_IT_FALLING : GPIO_MODE_IT_RISING;
@@ -187,8 +190,8 @@ bool kill_test(void)
 {
     if (!KILL_BENCH_NO)
         return false;
-    /* Swap the pull-up for a pull-down for a moment. With the button open the
-     * pin falls, as it does when the button is pressed. */
+    // Swap the pull-up for a pull-down for a moment. With the button open the
+    // pin falls, as it does when the button is pressed.
     MODIFY_REG(GPIOF->PUPDR, GPIO_PUPDR_PUPD12, GPIO_PUPDR_PUPD12_1);
     HAL_Delay(2);
     MODIFY_REG(GPIOF->PUPDR, GPIO_PUPDR_PUPD12, GPIO_PUPDR_PUPD12_0);

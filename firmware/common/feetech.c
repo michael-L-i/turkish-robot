@@ -10,10 +10,11 @@ enum
     BROADCAST = 0xFE
 };
 
-/* Packet: FF FF id length instruction params... checksum; length = params + 2. */
+// Packet: FF FF id length instruction params... checksum; length = params + 2.
 static size_t finish(uint8_t *packet, uint8_t id, uint8_t instruction, uint8_t nparams)
 {
-    packet[0] = packet[1] = 0xFF;
+    packet[0] = 0xFF;
+    packet[1] = 0xFF;
     packet[2] = id;
     packet[3] = (uint8_t)(nparams + 2);
     packet[4] = instruction;
@@ -45,7 +46,7 @@ size_t ft_sync_write(uint8_t *packet, uint8_t address, uint8_t width, const uint
     for (uint8_t i = 0; i < count; i++)
     {
         *p++ = ids[i];
-        *p++ = (uint8_t)values[i]; /* STS servos are little-endian */
+        *p++ = (uint8_t)values[i];  // STS servos are little-endian
         if (width == 2)
             *p++ = (uint8_t)(values[i] >> 8);
     }
@@ -56,7 +57,7 @@ int ft_parse(const uint8_t *received, size_t n, const uint8_t *sent, size_t n_se
              uint8_t nparams, uint8_t *params, uint8_t *error)
 {
     size_t start = (n >= n_sent && n_sent && memcmp(received, sent, n_sent) == 0) ? n_sent : 0;
-    size_t total = 6u + nparams; /* FF FF id length error params checksum */
+    size_t total = 6u + nparams;  // FF FF id length error params checksum
     for (size_t i = start; i + total <= n; i++)
     {
         const uint8_t *p = received + i;
