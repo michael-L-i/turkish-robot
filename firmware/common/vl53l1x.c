@@ -1,47 +1,58 @@
-/* Register values and sequences are taken from STMicroelectronics' VL53L1X
- * Ultra Lite Driver (as published in stm32duino/VL53L1X, vl53l1x_class.cpp):
- *
- * COPYRIGHT(c) 2018 STMicroelectronics
- *
- * Redistribution and use in source and binary forms, with or without modification,
- * are permitted provided that the following conditions are met:
- *   1. Redistributions of source code must retain the above copyright notice,
- *      this list of conditions and the following disclaimer.
- *   2. Redistributions in binary form must reproduce the above copyright notice,
- *      this list of conditions and the following disclaimer in the documentation
- *      and/or other materials provided with the distribution.
- *   3. Neither the name of STMicroelectronics nor the names of its contributors
- *      may be used to endorse or promote products derived from this software
- *      without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
- * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
- * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
- * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
- * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
- * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
- * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
- * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
- * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
- * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
- */
+// Register values and sequences are taken from STMicroelectronics' VL53L1X
+// Ultra Lite Driver (as published in stm32duino/VL53L1X, vl53l1x_class.cpp):
+//
+// COPYRIGHT(c) 2018 STMicroelectronics
+//
+// Redistribution and use in source and binary forms, with or without modification,
+// are permitted provided that the following conditions are met:
+//   1. Redistributions of source code must retain the above copyright notice,
+//      this list of conditions and the following disclaimer.
+//   2. Redistributions in binary form must reproduce the above copyright notice,
+//      this list of conditions and the following disclaimer in the documentation
+//      and/or other materials provided with the distribution.
+//   3. Neither the name of STMicroelectronics nor the names of its contributors
+//      may be used to endorse or promote products derived from this software
+//      without specific prior written permission.
+//
+// THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+// AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+// IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+// DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+// FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+// DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+// SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+// CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+// OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+// OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "vl53l1x.h"
 
 #include "board.h"
 
 enum {
-    VHV_LOOP_BOUND = 0x0008, VHV_START_TEMP = 0x000B,
-    TIO_HV_STATUS = 0x0031, PHASECAL_TIMEOUT = 0x004B,
-    TIMEOUT_MACROP_A = 0x005E, VCSEL_PERIOD_A = 0x0060, TIMEOUT_MACROP_B = 0x0061,
-    VCSEL_PERIOD_B = 0x0063, VALID_PHASE_HIGH = 0x0069, INTERMEASUREMENT = 0x006C,
-    WOI_SD0 = 0x0078, INITIAL_PHASE_SD0 = 0x007A,
-    ROI_CENTRE_SPAD = 0x007F, ROI_XY_SIZE = 0x0080,
-    INTERRUPT_CLEAR = 0x0086, MODE_START = 0x0087,
-    RANGE_STATUS = 0x0089, RANGE_MM = 0x0096,
-    OSC_CALIBRATE = 0x00DE, SYSTEM_STATUS = 0x00E5, MODEL_ID = 0x010F,
+    VHV_LOOP_BOUND = 0x0008,
+    VHV_START_TEMP = 0x000B,
+    TIO_HV_STATUS = 0x0031,
+    PHASECAL_TIMEOUT = 0x004B,
+    TIMEOUT_MACROP_A = 0x005E,
+    VCSEL_PERIOD_A = 0x0060,
+    TIMEOUT_MACROP_B = 0x0061,
+    VCSEL_PERIOD_B = 0x0063,
+    VALID_PHASE_HIGH = 0x0069,
+    INTERMEASUREMENT = 0x006C,
+    WOI_SD0 = 0x0078,
+    INITIAL_PHASE_SD0 = 0x007A,
+    ROI_CENTRE_SPAD = 0x007F,
+    ROI_XY_SIZE = 0x0080,
+    INTERRUPT_CLEAR = 0x0086,
+    MODE_START = 0x0087,
+    RANGE_STATUS = 0x0089,
+    RANGE_MM = 0x0096,
+    OSC_CALIBRATE = 0x00DE,
+    SYSTEM_STATUS = 0x00E5,
+    MODEL_ID = 0x010F,
 };
 
-/* ST's default settings for registers 0x2D..0x87. */
+// ST's default settings for registers 0x2D..0x87.
 static const uint8_t DEFAULTS[] = {
     0x00, 0x00, 0x00, 0x01, 0x02, 0x00, 0x02, 0x08, 0x00, 0x08, 0x10, 0x01, 0x01, 0x00, 0x00, 0x00,
     0x00, 0xff, 0x00, 0x0F, 0x00, 0x00, 0x00, 0x00, 0x00, 0x20, 0x0b, 0x00, 0x00, 0x02, 0x0a, 0x21,
@@ -89,33 +100,46 @@ bool tof_init(uint16_t budget_ms, uint16_t period_ms, uint8_t zone_size_spads)
 
     for (uint16_t i = 0; i < sizeof DEFAULTS; i++)
         if (!write8((uint16_t)(0x2D + i), DEFAULTS[i])) return false;
-    /* One throwaway measurement lets the sensor calibrate itself. */
+    // One throwaway measurement lets the sensor calibrate itself.
     if (!write8(MODE_START, 0x40) || !wait_ready(1000)) return false;
     write8(INTERRUPT_CLEAR, 0x01);
     write8(MODE_START, 0x00);
     write8(VHV_LOOP_BOUND, 0x09);
     write8(VHV_START_TEMP, 0);
 
-    /* Short-distance mode (up to about 1.3 m; fastest, best in room light). */
+    // Short-distance mode (up to about 1.3 m; fastest, best in room light).
     write8(PHASECAL_TIMEOUT, 0x14);
     write8(VCSEL_PERIOD_A, 0x07);
     write8(VCSEL_PERIOD_B, 0x05);
     write8(VALID_PHASE_HIGH, 0x38);
     write16(WOI_SD0, 0x0705);
     write16(INITIAL_PHASE_SD0, 0x0606);
-    /* Timing budget, short-mode values from ST's table. */
+    // Timing budget, short-mode values from ST's table.
     uint16_t a, b;
     switch (budget_ms) {
-    case 15: a = 0x001D; b = 0x0027; break;
-    case 33: a = 0x00D6; b = 0x006E; break;
-    case 50: a = 0x01AE; b = 0x01E8; break;
-    default: a = 0x0051; b = 0x006E; break;   /* 20 ms */
+    case 15:
+        a = 0x001D;
+        b = 0x0027;
+        break;
+    case 33:
+        a = 0x00D6;
+        b = 0x006E;
+        break;
+    case 50:
+        a = 0x01AE;
+        b = 0x01E8;
+        break;
+    default:
+        a = 0x0051;
+        b = 0x006E;
+        break;  // 20 ms
     }
     write16(TIMEOUT_MACROP_A, a);
     write16(TIMEOUT_MACROP_B, b);
     if (!read16(OSC_CALIBRATE, &oscillator)) return false;
     uint32_t period = (uint32_t)((oscillator & 0x3FF) * period_ms * 1.075f);
-    uint8_t bytes[] = {(uint8_t)(period >> 24), (uint8_t)(period >> 16), (uint8_t)(period >> 8), (uint8_t)period};
+    uint8_t bytes[] = {(uint8_t)(period >> 24), (uint8_t)(period >> 16), (uint8_t)(period >> 8),
+                       (uint8_t)period};
     i2c_write(INTERMEASUREMENT, bytes, 4);
 
     uint8_t side = (uint8_t)(zone_size_spads - 1);
@@ -131,14 +155,13 @@ bool tof_set_zone_center(uint8_t spad)
 bool tof_data_ready(void)
 {
     uint8_t status;
-    return i2c_read(TIO_HV_STATUS, &status, 1) && (status & 1);   /* interrupt is active-high */
+    return i2c_read(TIO_HV_STATUS, &status, 1) && (status & 1);  // interrupt is active-high
 }
 
 bool tof_read(uint16_t *mm, bool *valid)
 {
     uint8_t status;
-    if (!i2c_read(RANGE_STATUS, &status, 1) || !read16(RANGE_MM, mm))
-        return false;
-    *valid = (status & 0x1F) == 9;   /* 9 = "range valid" in the raw register */
+    if (!i2c_read(RANGE_STATUS, &status, 1) || !read16(RANGE_MM, mm)) return false;
+    *valid = (status & 0x1F) == 9;  // 9 = "range valid" in the raw register
     return write8(INTERRUPT_CLEAR, 0x01);
 }

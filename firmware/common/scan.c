@@ -11,7 +11,8 @@ static int count, zone;
 static bool ok, skip_one;
 static uint32_t seen;
 
-void scan_setup(const uint8_t *zone_centers, int zone_count, uint8_t size_spads, uint16_t budget_ms, uint16_t period_ms)
+void scan_setup(const uint8_t *zone_centers, int zone_count, uint8_t size_spads, uint16_t budget_ms,
+                uint16_t period_ms)
 {
     count = zone_count;
     for (int k = 0; k < count; k++) centers[k] = zone_centers[k];
@@ -28,7 +29,7 @@ bool scan_ok(void)
 void scan_restart(void)
 {
     zone = 0;
-    skip_one = true;   /* the measurement in progress used the old zone */
+    skip_one = true;  // the measurement in progress used the old zone
     if (ok) tof_set_zone_center(centers[0]);
 }
 
@@ -43,15 +44,21 @@ int scan_poll(reading_t *reading, bool may_start)
         return -1;
     }
     if (!tof_data_ready()) {
-        if (millis() - seen > 500) { ok = false; printf("sensor: stopped answering\n"); }
+        if (millis() - seen > 500) {
+            ok = false;
+            printf("sensor: stopped answering\n");
+        }
         return -1;
     }
     seen = millis();
-    /* Aim the next measurement before releasing the sensor to start it. */
+    // Aim the next measurement before releasing the sensor to start it.
     int measured = zone, next = skip_one ? zone : (zone + 1) % count;
     tof_set_zone_center(centers[next]);
     if (!tof_read(&reading->mm, &reading->valid)) return -1;
     zone = next;
-    if (skip_one) { skip_one = false; return -1; }
+    if (skip_one) {
+        skip_one = false;
+        return -1;
+    }
     return measured;
 }
