@@ -2,6 +2,9 @@
 
 EE 186 final project, Fall 2026: Alperen Konukbay, Elizabeth Garcia and Michael Li.
 
+The [poster](docs/poster.pdf) from the December 11 poster session and demo
+summarises the design and results.
+
 Turkish ice cream vendors turn a handoff into a game: they offer the cone, then
 pull it away just as the customer reaches for it. This robot plays that game. An
 SO-101 arm holds a cone out, a distance sensor on its hand watches for a
@@ -162,6 +165,7 @@ uv run python -m unittest discover -s tests -v   # Mac-side servo tools
 
 ## More documentation
 
+- [Poster](docs/poster.pdf): the one-page summary shown at the demo
 - [Firmware README](firmware/README.md): the game in detail, tuning and measurements
 - [Wireless distance sensing](docs/wireless-distance-sensor.md): materials, wiring, battery and status
 - [Hardware notes](docs/hardware.md): bring-up observations on the arm
