@@ -263,10 +263,10 @@ in `config.h`. Speeds and distances are there too.
 | `common/scan.c`, `vl53l1x.c` | Sweeping the sensor over zones; sensor driver (register values from ST's Ultra Lite Driver) |
 | `common/servo.c`, `feetech.c` | Servo bus transactions, health checks, link diagnosis; packet format |
 | `common/wireless.c` | Distance readings from the ESP32 receiver; kill switch interrupt |
+| `common/slew.c` | Smooth, speed-limited motion toward a moving target |
 | `ice_cream_wireless/tease.c` | One distance reading -> where the cone should be: offering, fleeing, taunting, hiding, giving up, being caught |
 | `ice_cream_wireless/main.c`, `config.h` | State machine; every tunable |
 | `ice_cream/evade.c` | Wired game: hand position -> where the cone should be |
-| `ice_cream/slew.c` | Smooth, speed-limited motion toward a moving target |
 | `ice_cream/main.c`, `config.h` | Wired game: state machine; every tunable |
 | `tap_test/` | Tap test: arm model (`kinematics.c`), hand finder (`hand.c`), state machine |
 | `tests/` | Mac-side checks of the hardware-independent parts |
